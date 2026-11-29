@@ -354,3 +354,34 @@ button.dd-btn[aria-expanded='true'] { border-color: #111214; box-shadow: 0 0 0 3
 .chip { background: #fff; color: #111214; border: 1px solid #e1e3e8; }
 button.chip-x { color: #111214; }
 button.chip-x:hover:not(:disabled) { background: #f1f2f5; }
+
+/* Grid info, text styles, fonts and Experience pictures */
+.grid-box-editor { display: grid; gap: 14px; }
+.grid-box-card { display: grid; gap: 12px; }
+.style-sample { margin: 0; padding: 10px 12px; border: 1px dashed #2a2a2e; border-radius: 8px; }
+.exp-wrap { display: grid; gap: 10px; }
+.exp-picture { display: grid; gap: 10px; }
+.font-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.font-sample { margin: 0 0 10px; font-size: 22px; }
+
+/* Side-by-side cards: text on the left, picture and preview on the right */
+.split-card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.split-main, .split-side, .exp-main { display: grid; gap: 12px; align-content: start; }
+.split-side { gap: 10px; }
+@media (max-width: 800px) { .split-card { grid-template-columns: 1fr; } }
+
+/* Picture editor: live preview that matches the visitor page */
+.pe-wrap { display: grid; gap: 12px; }
+.pe-frame { position: relative; overflow: hidden; aspect-ratio: 16 / 10; border-radius: 12px; border: 2px solid #2a2a2e; background: #0b0b0c; display: flex; align-items: flex-end; }
+.pe-photo { aspect-ratio: 1; max-width: 320px; border-radius: 12px; }
+.pe-picture { position: absolute; inset: 0; background-size: cover; background-position: center; background-repeat: no-repeat; }
+.pe-text { position: relative; z-index: 1; padding: 14px 16px; color: #fff; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7); }
+.pe-text strong { display: block; font-size: 20px; }
+.pe-text p { margin: 4px 0 0; font-size: 14px; }
+.pe-controls { display: grid; gap: 10px; }
+.pe-range { display: grid; grid-template-columns: 150px minmax(0, 1fr) 56px; align-items: center; gap: 8px; }
+.pe-status { margin: 0; }
+
+/* Save button fixed at the bottom-left of the working area, always visible while scrolling */
+.sticky-save { position: fixed; bottom: 20px; left: 272px; z-index: 30; display: flex; gap: 10px; }
+@media (max-width: 900px) { .sticky-save { left: 16px; } }

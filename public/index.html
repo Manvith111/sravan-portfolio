@@ -42,7 +42,7 @@
   </section>
 
   <section class="contact" id="contact">
-    <form class="feedback-form" id="feedbackForm">
+    <form class="feedback-form contact-card" id="feedbackForm">
       <h3 class="display">Leave feedback</h3>
       <input name="name" placeholder="Your name" maxlength="80" autocomplete="name">
       <input name="email" type="email" placeholder="Your email (required)" maxlength="120" autocomplete="email" required>
@@ -50,7 +50,10 @@
       <button class="btn-primary" type="submit">Send message</button>
       <p class="form-status" id="feedbackStatus" role="status"></p>
     </form>
-    <div class="contact-list contact-details" id="contactDetails"></div>
+    <div class="contact-card contact-card-details">
+      <h3 class="display">Contact details</h3>
+      <div class="contact-list contact-details" id="contactDetails"></div>
+    </div>
   </section>
 
   <footer class="footer">

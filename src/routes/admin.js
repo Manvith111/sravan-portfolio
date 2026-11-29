@@ -11,6 +11,17 @@ const {
   bcrypt,
 } = require('../auth');
 const { buildAdminPayload } = require('../site');
+const {
+  DEFAULT_TEXT_STYLES,
+  DEFAULT_GRID_INFO,
+  MAX_CUSTOM_FONTS,
+  parseTextStyles,
+  parseGridInfo,
+  parseGridBoxes,
+  parseFocus,
+  parsePhotoHover,
+  legacyGridBoxes,
+} = require('../styles');
 const { slugify, uniqueSlug } = require('../records');
 const {
   validateContact,
@@ -22,7 +33,7 @@ const {
   parseHeroLayout,
 } = require('../validation');
 const { httpError } = require('../errors');
-const { mediaTypeOf } = require('../uploads');
+const { mediaTypeOf, createFontUploader } = require('../uploads');
 const { isUploadName, newUploadName } = require('../storage');
 const {
   newId,
@@ -45,6 +56,25 @@ function parseHeroLabels(value) {
 function parseSkills(value) {
   const parts = Array.isArray(value) ? value : String(value ?? '').split(',');
   return parts.map((skill) => cleanText(String(skill), 60)).filter(Boolean).slice(0, 12);
+}
+
+// Every stored image address in the profile's grid boxes and fonts (used to tidy up files no longer in use).
+function profileUploadUrls(profile) {
+  const boxes = Array.isArray(profile?.gridBoxes) ? profile.gridBoxes : [];
+  const fonts = Array.isArray(profile?.customFonts) ? profile.customFonts : [];
+  return [...boxes.map((box) => box.background?.url), ...fonts.map((font) => font.url)].filter(Boolean);
+}
+
+// Image addresses that were in use before and are no longer, so their files can be removed.
+function urlsRemoved(before, after) {
+  const kept = new Set(profileUploadUrls(after));
+  return profileUploadUrls(before).filter((url) => !kept.has(url));
+}
+
+// Tools and services: one entry per line, up to twelve entries.
+function parseLines(value, max) {
+  const text = Array.isArray(value) ? value.join('\n') : String(value ?? '');
+  return text.split(/\r?\n/).map((line) => cleanText(line, 60)).filter(Boolean).slice(0, max);
 }
 
 // Empty is allowed; anything else must be a real http(s) link.
@@ -105,12 +135,20 @@ function createAdminRouter({ store, storage, upload }) {
 
   // Profile -----------------------------------------------------------------
 
+  // Grid boxes, grid settings and text styles. Images and fonts are uploaded separately (see below).
   router.put('/profile', async (req, res) => {
     const body = req.body || {};
-    const state = await store.update((current) => ({
+    const before = store.read().profile;
+    const state = await store.update((current) => {
+      const textStyles = body.textStyles === undefined ? current.profile.textStyles ?? DEFAULT_TEXT_STYLES : parseTextStyles(body.textStyles, current.profile.customFonts || []);
+      const gridBoxes = current.profile.gridBoxes ?? legacyGridBoxes(current.profile);
+      return {
       ...current,
       profile: {
         ...current.profile,
+        textStyles,
+        gridInfo: parseGridInfo(body.gridInfo ?? current.profile.gridInfo ?? {}, textStyles),
+        gridBoxes: body.gridBoxes === undefined ? gridBoxes : parseGridBoxes(body.gridBoxes, gridBoxes, current.profile.customFonts || []),
         name: requireText(body.name, 'Name', 60),
         title: cleanText(body.title, 80),
         tagline: cleanText(body.tagline, 120),
@@ -118,14 +156,20 @@ function createAdminRouter({ store, storage, upload }) {
         heroLabels: body.heroLabels === undefined ? current.profile.heroLabels : parseHeroLabels(body.heroLabels),
         skills: body.skills === undefined ? current.profile.skills ?? [] : parseSkills(body.skills),
         moreInfo: body.moreInfo === undefined ? current.profile.moreInfo || '' : cleanText(body.moreInfo, 1000),
+        tools: body.tools === undefined ? current.profile.tools ?? [] : parseLines(body.tools, 12),
+        services: body.services === undefined ? current.profile.services ?? [] : parseLines(body.services, 12),
         photoShape: body.photoShape === undefined ? current.profile.photoShape : parsePhotoShape(body.photoShape),
+        photoHover: body.photoHover === undefined ? current.profile.photoHover ?? 'none' : parsePhotoHover(body.photoHover),
+        photoFocus: body.photoFocus === undefined ? current.profile.photoFocus ?? parseFocus({}) : parseFocus(body.photoFocus, current.profile.photoFocus),
         titleFont: body.titleFont === undefined ? current.profile.titleFont : parseTitleFont(body.titleFont),
         titleSize: body.titleSize === undefined ? current.profile.titleSize : parseTitleSize(body.titleSize),
         createdByName: body.createdByName === undefined ? current.profile.createdByName || '' : cleanText(body.createdByName, 60),
         createdByUrl: body.createdByUrl === undefined ? current.profile.createdByUrl || '' : parseOptionalUrl(body.createdByUrl),
         layout: body.layout === undefined ? current.profile.layout ?? null : parseHeroLayout(body.layout),
       },
-    }));
+      };
+    });
+    await removeUnusedUploads(store, storage, urlsRemoved(before, state.profile));
     res.json(state.profile);
   });
 
@@ -148,6 +192,74 @@ function createAdminRouter({ store, storage, upload }) {
       await removeUnusedUploads(store, storage, [`/uploads/${name}`]);
       throw error;
     }
+  });
+
+  // Picture for one grid box. The address is set here, never taken from the request body.
+  router.post('/profile/grid-box-background', upload.single('image'), async (req, res) => {
+    const boxId = String(req.body?.box || '');
+    if (!req.file) throw httpError(400, 'Choose an image');
+    if (!String(req.file.mimetype || '').startsWith('image/')) throw httpError(400, 'Background must be an image');
+    if (!store.read().profile.gridBoxes?.some((box) => box.id === boxId)) throw httpError(400, 'Save the box first, then add its picture');
+    const name = await storage.keepUpload(req.file);
+    const url = `/uploads/${name}`;
+    let previous = '';
+    try {
+      await store.update((state) => ({
+        ...state,
+        profile: {
+          ...state.profile,
+          gridBoxes: (state.profile.gridBoxes || []).map((box) => {
+            if (box.id !== boxId) return box;
+            previous = box.background?.url || '';
+            return { ...box, background: { url, ...parseFocus(req.body, box.background) } };
+          }),
+        },
+      }));
+      await removeUnusedUploads(store, storage, [previous]);
+      res.json({ box: boxId, url });
+    } catch (error) {
+      await removeUnusedUploads(store, storage, [url]);
+      throw error;
+    }
+  });
+
+  // Custom fonts: upload a font file with a name; remove it later. Text styles using a removed font fall back to Inter.
+  router.post('/profile/fonts', createFontUploader(storage).single('font'), async (req, res) => {
+    if (!req.file) throw httpError(400, 'Choose a font file');
+    const existing = store.read().profile.customFonts || [];
+    if (existing.length >= MAX_CUSTOM_FONTS) throw httpError(400, `Up to ${MAX_CUSTOM_FONTS} custom fonts`);
+    const name = await storage.keepUpload(req.file);
+    const typedName = typeof req.body?.name === 'string' ? req.body.name.trim().slice(0, 40) : '';
+    const font = { id: newId().slice(0, 12), name: typedName || path.parse(req.file.originalname).name.slice(0, 40), url: `/uploads/${name}` };
+    try {
+      await store.update((state) => ({
+        ...state,
+        profile: { ...state.profile, customFonts: [...(state.profile.customFonts || []), font] },
+      }));
+      res.status(201).json(font);
+    } catch (error) {
+      await removeUnusedUploads(store, storage, [font.url]);
+      throw error;
+    }
+  });
+
+  router.delete('/profile/fonts/:id', async (req, res) => {
+    const removed = (store.read().profile.customFonts || []).find((font) => font.id === req.params.id);
+    if (!removed) throw httpError(404, 'Not found');
+    await store.update((state) => {
+      const key = `custom:${removed.id}`;
+      const textStyles = (state.profile.textStyles || []).map((style) => (style.font === key ? { ...style, font: 'inter' } : style));
+      return {
+        ...state,
+        profile: {
+          ...state.profile,
+          customFonts: (state.profile.customFonts || []).filter((font) => font.id !== req.params.id),
+          textStyles,
+        },
+      };
+    });
+    await removeUnusedUploads(store, storage, [removed.url]);
+    res.json({ ok: true });
   });
 
   // Large photos: the browser has already sent the file to storage (see /uploads/token).
@@ -224,6 +336,7 @@ function createAdminRouter({ store, storage, upload }) {
         name: body.name ?? current.name,
         description: body.description ?? current.description,
         columns: body.columns ?? current.columns,
+        align: body.align ?? current.align,
       });
       return { ...fields, slug: uniqueSlug(slugify(fields.name), state.categories, current.id) };
     });

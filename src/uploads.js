@@ -32,4 +32,21 @@ function createUploader(storage) {
   });
 }
 
-module.exports = { createUploader, mediaTypeOf, MAX_UPLOAD_BYTES };
+const FONT_EXTENSIONS = new Set(['.woff2', '.woff', '.ttf', '.otf']);
+const MAX_FONT_BYTES = 5 * 1024 * 1024;
+
+// Fonts for the Fonts tab: one font file per request, no video or images.
+function createFontUploader(storage) {
+  return multer({
+    storage: storage.multerStorage(),
+    limits: { fileSize: MAX_FONT_BYTES, files: 1 },
+    fileFilter: (req, file, callback) => {
+      if (!FONT_EXTENSIONS.has(path.extname(file.originalname).toLowerCase())) {
+        return callback(httpError(400, 'Font must be a .woff2, .woff, .ttf or .otf file'));
+      }
+      return callback(null, true);
+    },
+  });
+}
+
+module.exports = { createUploader, createFontUploader, mediaTypeOf, MAX_UPLOAD_BYTES };

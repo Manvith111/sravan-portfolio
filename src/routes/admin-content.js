@@ -1,5 +1,7 @@
 'use strict';
 
+const { parseFocus } = require('../styles');
+
 const express = require('express');
 const path = require('path');
 const { cleanText, requireText, parseTitleBox } = require('../validation');
@@ -143,10 +145,34 @@ function createAdminContentRouter({ store, storage, upload }) {
         period: cleanText(body.period, 80),
         location: cleanText(body.location, 80),
         description: cleanText(body.description, 1000),
+        background: { url: '', opacity: 40 },
         order,
       };
     });
     res.status(201).json(created);
+  });
+
+  // Picture behind one experience card. The address is set here, never taken from the request body.
+  router.post('/experiences/:id/background', upload.single('image'), async (req, res) => {
+    if (!req.file) throw httpError(400, 'Choose an image');
+    if (!String(req.file.mimetype || '').startsWith('image/')) throw httpError(400, 'Background must be an image');
+    const name = await storage.keepUpload(req.file);
+    const url = `/uploads/${name}`;
+    let previous = '';
+    try {
+      await store.update((state) => {
+        const current = state.experiences.find((entry) => entry.id === req.params.id);
+        if (!current) throw httpError(404, 'Not found');
+        previous = current.background?.url || '';
+        const background = { url, ...parseFocus(req.body, current.background) };
+        return { ...state, experiences: state.experiences.map((entry) => (entry.id === current.id ? { ...entry, background } : entry)) };
+      });
+      await removeUnusedUploads(store, storage, [previous]);
+      res.json({ url });
+    } catch (error) {
+      await removeUnusedUploads(store, storage, [url]);
+      throw error;
+    }
   });
 
   router.put('/experiences/:id', async (req, res) => {
@@ -157,6 +183,10 @@ function createAdminContentRouter({ store, storage, upload }) {
       period: body.period === undefined ? current.period : cleanText(body.period, 80),
       location: body.location === undefined ? current.location : cleanText(body.location, 80),
       description: body.description === undefined ? current.description : cleanText(body.description, 1000),
+      background: {
+        url: body.clearBackground === true ? '' : current.background?.url || '',
+        ...parseFocus(body, current.background),
+      },
     }));
     res.json(updated);
   });

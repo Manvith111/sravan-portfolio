@@ -1,6 +1,9 @@
 import { h } from '/js/dom.js';
 import { layoutEditorCard, hasUnsavedLayout } from '/admin/layout-editor.js';
+import { gridEditorCard, hasUnsavedGrid } from '/admin/grid-editor.js';
 import { enhanceSelects } from '/admin/dropdown.js';
+import { BUILTIN_FONT_LABELS, customFontCss, fontStack, textStyleCss } from '/js/fonts.js';
+import { pictureEditor } from '/admin/picture-editor.js';
 
 const app = document.getElementById('app');
 const state = { site: null, tab: 'profile', mediaCategoryId: null, experienceCategoryId: null, directUploads: false };
@@ -10,10 +13,12 @@ const TABS = [
   ['profile', 'Profile & photo', 'user-circle'],
   ['layout', 'Page layout', 'layout-grid'],
   ['media', 'Photos & videos', 'gallery'],
+  ['gridinfo', 'Grid info', 'layout-grid'],
   ['categories', 'Categories', 'folder'],
   ['experience', 'Experience', 'briefcase'],
   ['contacts', 'Contacts', 'id-card'],
   ['messages', 'Feedback', 'message'],
+  ['textstyles', 'Text styles', 'type'],
   ['fonts', 'Fonts', 'type'],
 ];
 
@@ -26,7 +31,9 @@ const PAGE_META = {
   experience: { title: 'Experience', desc: 'Manage work history and chronological career milestones displayed on your public profile timeline.' },
   contacts: { eyebrow: 'Public display layer', title: 'Contacts', desc: 'Links and handles shown in the visitor Contact Details box.' },
   messages: { title: 'Feedback', desc: 'Read messages visitors sent. Choose which appear on the visitor page. Delete the rest. Emails are never shown on the site.' },
-  fonts: { title: 'Fonts used on the site', desc: 'Video title boxes can use any of the title fonts below. Pick one per photo or video in Photos & videos, or set the default in Profile & photo.' },
+  fonts: { title: 'Fonts', desc: 'Upload your own fonts, then use them in Text styles, Grid info and Experience.' },
+  gridinfo: { title: 'Grid info', desc: 'The boxes between the hero and Experience: how many, their text, alignment, bullets and background pictures.' },
+  textstyles: { title: 'Text styles', desc: 'Named styles (font, size, weight, alignment, case) that any section of the site can use.' },
 };
 
 // Line icons (Lucide-style). Static strings only, so they are safe to insert as markup.
@@ -385,7 +392,7 @@ function renderShell() {
           type: 'button',
           class: `side-item${state.tab === id ? ' active' : ''}`,
           onclick: () => {
-            if (hasUnsavedLayout() && !confirm('The page layout has changes that are not saved. Leave this tab without saving?')) return;
+            if ((hasUnsavedLayout() || hasUnsavedGrid()) && !confirm('This tab has changes that are not saved. Leave it without saving?')) return;
             state.tab = id;
             renderShell();
           },
@@ -448,6 +455,10 @@ function renderTab() {
       return experienceTab();
     case 'fonts':
       return fontsTab();
+    case 'gridinfo':
+      return gridInfoTab();
+    case 'textstyles':
+      return textStylesTab();
     case 'messages':
       return messagesTab();
     default:
@@ -483,7 +494,10 @@ function profileTab() {
                 bio: data.get('bio'),
                 skills: data.get('skills'),
                 moreInfo: data.get('moreInfo'),
+                tools: data.get('tools'),
+                services: data.get('services'),
                 photoShape: data.get('photoShape'),
+                photoHover: data.get('photoHover'),
                 titleFont: data.get('titleFont'),
                 titleSize: data.get('titleSize'),
                 createdByName: data.get('createdByName'),
@@ -500,12 +514,19 @@ function profileTab() {
       'div',
       { class: 'grid-2' },
       skillsField(profile.skills || []),
-      autoField('More information (shown in the third box)', 'moreInfo', profile.moreInfo || '', 1000)
+      autoField('More information (one point per line)', 'moreInfo', profile.moreInfo || '', 1000)
+    ),
+    h(
+      'div',
+      { class: 'grid-2' },
+      autoField('Tools used (one per line, up to 12)', 'tools', (profile.tools || []).join('\n'), 800),
+      autoField('Services (one per line, up to 12)', 'services', (profile.services || []).join('\n'), 800)
     ),
     h(
       'div',
       { class: 'grid-3' },
       h('label', { class: 'field' }, h('span', {}, 'Centre photo shape'), select('photoShape', [['square', 'Square'], ['circle', 'Circle']], profile.photoShape || 'square')),
+      h('label', { class: 'field' }, h('span', {}, 'Photo hover effect'), select('photoHover', PHOTO_HOVER_OPTIONS, profile.photoHover || 'none')),
       h('label', { class: 'field' }, h('span', {}, 'Video title font'), select('titleFont', TITLE_FONTS, profile.titleFont || 'anton')),
       h('label', { class: 'field' }, h('span', {}, 'Video title size'), select('titleSize', TITLE_SIZES, profile.titleSize || 'medium'))
     ),
@@ -519,22 +540,24 @@ function profileTab() {
     h('div', { class: 'row-actions' }, h('button', { class: 'primary', type: 'submit' }, 'Save profile'))
   );
 
-  const photoInput = h('input', { type: 'file', accept: 'image/*' });
+  // The centre photo: choose a file, see the preview, set zoom and focus, then press Apply.
   const photoForm = h(
-    'form',
-    {
-      class: 'card',
-      onsubmit: (event) => {
-        event.preventDefault();
-        const file = photoInput.files[0];
-        if (!file) return notify('Choose a photo first', true);
-        return saveWith(() => savePhoto(file), 'Photo updated');
-      },
-    },
+    'section',
+    { class: 'card' },
     h('h2', {}, 'Centre photo'),
-    profile.photo ? h('img', { class: 'photo-preview', src: profile.photo, alt: 'Current photo' }) : h('div', { class: 'photo-empty muted' }, 'No photo yet'),
-    photoInput,
-    h('div', { class: 'row-actions' }, h('button', { class: 'primary', type: 'submit' }, 'Upload photo'))
+    pictureEditor({
+      url: profile.photo || '',
+      focus: profile.photoFocus || {},
+      frameClass: 'pe-photo',
+      sample: { title: 'Centre photo', text: 'How it sits on the page' },
+      onApply: (file, settings) => {
+        if (!file) return saveWith(() => saveProfilePatch({ photoFocus: settings }), 'Photo settings saved');
+        return saveWith(async () => {
+          await savePhoto(file);
+          await saveProfilePatch({ photoFocus: settings });
+        }, 'Photo updated');
+      },
+    })
   );
 
   // Text on the left, the photo on the right.
@@ -550,6 +573,248 @@ function layoutTab() {
     onSave: (body) => saveWith(() => api('/profile', { method: 'PUT', body }), 'Page layout saved'),
   });
   return h('div', { class: 'panel-stack' }, layoutCard);
+}
+
+// Grid info, text styles and profile saves ----------------------------------
+
+const ALIGN_OPTIONS = [
+  ['left', 'Left'],
+  ['center', 'Centre'],
+  ['right', 'Right'],
+];
+const WEIGHT_OPTIONS = [
+  ['300', 'Light'],
+  ['400', 'Regular'],
+  ['500', 'Medium'],
+  ['600', 'Semi-bold'],
+  ['700', 'Bold'],
+];
+const CASE_OPTIONS = [
+  ['none', 'As typed'],
+  ['uppercase', 'UPPERCASE'],
+  ['capitalize', 'Capitalise Each Word'],
+];
+const PHOTO_HOVER_OPTIONS = [
+  ['none', 'None'],
+  ['zoom', 'Zoom in'],
+  ['glow', 'Golden glow'],
+  ['border', 'White border'],
+  ['tilt', 'Cursor tilt (leans toward the pointer)'],
+];
+
+// Every profile field, so a save of one part keeps the rest as it is.
+function profileBase(profile) {
+  return {
+    name: profile.name,
+    title: profile.title,
+    tagline: profile.tagline,
+    bio: profile.bio,
+    heroLabels: profile.heroLabels,
+    skills: profile.skills || [],
+    moreInfo: profile.moreInfo || '',
+    tools: profile.tools || [],
+    services: profile.services || [],
+    photoShape: profile.photoShape,
+    titleFont: profile.titleFont,
+    titleSize: profile.titleSize,
+    createdByName: profile.createdByName || '',
+    createdByUrl: profile.createdByUrl || '',
+  };
+}
+
+function saveProfilePatch(patch) {
+  return api('/profile', { method: 'PUT', body: { ...profileBase(state.site.profile), ...patch } });
+}
+
+// Loads the uploaded fonts into the admin page so previews use them.
+function applyAdminFonts() {
+  let style = document.getElementById('adminCustomFonts');
+  if (!style) {
+    style = document.createElement('style');
+    style.id = 'adminCustomFonts';
+    document.head.append(style);
+  }
+  style.textContent = customFontCss(state.site.profile.customFonts || []);
+}
+
+// Built-in fonts first, then the uploaded ones.
+function fontOptions() {
+  const custom = (state.site.profile.customFonts || []).map((font) => [`custom:${font.id}`, `${font.name} (uploaded)`]);
+  return [...BUILTIN_FONT_LABELS, ...custom];
+}
+
+function newClientId(prefix) {
+  return `${prefix}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function gridInfoTab() {
+  applyAdminFonts();
+  return gridEditorCard({
+    profile: state.site.profile,
+    fonts: fontOptions(),
+    onSave: (gridInfo, gridBoxes) =>
+      saveWith(async () => {
+        const saved = await saveProfilePatch({ gridInfo, gridBoxes });
+        // An older server does not keep text positions, widths or points settings, and sends back boxes without them.
+        const keepsLayout = (saved.gridBoxes || []).every((box) => 'offsetX' in (box.style || {}) && 'width' in (box.style || {}) && box.contentStyle);
+        if (!keepsLayout) throw new Error('The server is out of date and dropped the text positions. Restart the server, then save again.');
+      }, 'Grid info saved'),
+    onUpload: (boxId, file, settings) => {
+      const data = new FormData();
+      data.append('box', boxId);
+      data.append('image', file);
+      Object.entries(settings).forEach(([key, value]) => data.append(key, String(value)));
+      return saveWith(() => api('/profile/grid-box-background', { method: 'POST', form: data }), 'Picture saved');
+    },
+  });
+}
+
+function textStylesTab() {
+  applyAdminFonts();
+  const profile = state.site.profile;
+  const fonts = profile.customFonts || [];
+  const rows = [];
+  const list = h('div', { class: 'grid-box-editor' });
+
+  function removeRow(row) {
+    rows.splice(rows.indexOf(row), 1);
+    row.element.remove();
+  }
+
+  function addRow(style) {
+    const name = h('input', { value: style.name, maxlength: '40', placeholder: 'Style name' });
+    const font = select('font', fontOptions(), style.font);
+    const size = h('input', { type: 'number', min: '10', max: '120', value: String(style.size) });
+    const weight = select('weight', WEIGHT_OPTIONS, String(style.weight));
+    const align = select('align', ALIGN_OPTIONS, style.align);
+    const transform = select('transform', CASE_OPTIONS, style.transform);
+    const sample = h('p', { class: 'style-sample' }, 'Sample text 01 · The quick brown fox');
+    const row = { id: style.id, name, font, size, weight, align, transform };
+    const paint = () => {
+      Object.assign(sample.style, textStyleCss({ font: font.value, size: Number(size.value) || 16, weight: Number(weight.value), align: align.value, transform: transform.value }, fonts));
+    };
+    [font, size, weight, align, transform].forEach((control) => control.addEventListener('input', paint));
+    paint();
+    row.element = h(
+      'div',
+      { class: 'card grid-box-card' },
+      h(
+        'div',
+        { class: 'grid-3' },
+        h('label', { class: 'field' }, h('span', {}, 'Name'), name),
+        h('label', { class: 'field' }, h('span', {}, 'Font'), font),
+        h('label', { class: 'field' }, h('span', {}, 'Size (px)'), size)
+      ),
+      h(
+        'div',
+        { class: 'grid-3' },
+        h('label', { class: 'field' }, h('span', {}, 'Weight'), weight),
+        h('label', { class: 'field' }, h('span', {}, 'Alignment'), align),
+        h('label', { class: 'field' }, h('span', {}, 'Case'), transform)
+      ),
+      sample,
+      h('div', { class: 'row-actions' }, h('button', { type: 'button', class: 'ghost', onclick: () => removeRow(row) }, 'Delete style'))
+    );
+    rows.push(row);
+    list.append(row.element);
+  }
+
+  (profile.textStyles || []).forEach(addRow);
+
+  return h(
+    'form',
+    {
+      class: 'panel-stack',
+      onsubmit: (event) => {
+        event.preventDefault();
+        const textStyles = rows.map((row) => ({
+          id: row.id,
+          name: row.name.value,
+          font: row.font.value,
+          size: Number(row.size.value),
+          weight: Number(row.weight.value),
+          align: row.align.value,
+          transform: row.transform.value,
+        }));
+        saveWith(() => saveProfilePatch({ textStyles }), 'Text styles saved');
+      },
+    },
+    h(
+      'section',
+      { class: 'card' },
+      h('h2', {}, 'Text styles'),
+      h('p', { class: 'muted' }, 'A text style is a font, size, weight, alignment and case. Grid info and Experience pick a style from this list. Add as many as you need (up to 30).'),
+      list,
+      h(
+        'div',
+        { class: 'row-actions' },
+        h(
+          'button',
+          {
+            type: 'button',
+            onclick: () => addRow({ id: newClientId('style'), name: 'New style', font: 'inter', size: 16, weight: 400, align: 'left', transform: 'none' }),
+          },
+          'Add style'
+        ),
+        h('button', { type: 'submit', class: 'primary' }, 'Save text styles')
+      )
+    ),
+  );
+}
+
+function fontsTab() {
+  applyAdminFonts();
+  const fonts = state.site.profile.customFonts || [];
+  const nameInput = h('input', { maxlength: '40', placeholder: 'Name shown in the font menus' });
+  const fileInput = h('input', { type: 'file', accept: '.woff2,.woff,.ttf,.otf' });
+  const uploadForm = h(
+    'form',
+    {
+      class: 'card',
+      onsubmit: (event) => {
+        event.preventDefault();
+        const file = fileInput.files[0];
+        if (!file) return notify('Choose a font file first', true);
+        const data = new FormData();
+        data.append('font', file);
+        data.append('name', nameInput.value);
+        return saveWith(() => api('/profile/fonts', { method: 'POST', form: data }), 'Font uploaded');
+      },
+    },
+    h('h2', {}, 'Add a font'),
+    h('p', { class: 'muted' }, 'Upload a .woff2, .woff, .ttf or .otf file (up to 5 MB). Then pick it in Text styles.'),
+    h(
+      'div',
+      { class: 'grid-2' },
+      h('label', { class: 'field' }, h('span', {}, 'Name'), nameInput),
+      h('label', { class: 'field' }, h('span', {}, 'Font file'), fileInput)
+    ),
+    h('div', { class: 'row-actions' }, h('button', { type: 'submit', class: 'primary' }, 'Upload font'))
+  );
+  const customNodes = fonts.length
+    ? fonts.map((font) =>
+        h(
+          'article',
+          { class: 'card font-card' },
+          h('p', { class: 'font-sample', style: { fontFamily: fontStack(`custom:${font.id}`, fonts) } }, `${font.name} · Sample 01 02 03`),
+          h(
+            'div',
+            { class: 'row-actions' },
+            h('button', { type: 'button', class: 'ghost small', onclick: () => saveWith(() => api(`/profile/fonts/${font.id}`, { method: 'DELETE' }), 'Font removed') }, 'Remove font')
+          )
+        )
+      )
+    : [emptyText('No uploaded fonts yet.')];
+  const builtInNodes = BUILTIN_FONT_LABELS.map(([key, label]) =>
+    h('article', { class: 'card font-card' }, h('p', { class: 'font-sample', style: { fontFamily: fontStack(key) } }, `${label} · Sample 01 02 03`))
+  );
+  return h(
+    'div',
+    { class: 'panel-stack' },
+    uploadForm,
+    h('section', { class: 'card' }, h('h2', {}, 'Your fonts'), h('div', { class: 'font-list' }, ...customNodes)),
+    h('section', { class: 'card' }, h('h2', {}, 'Built-in fonts'), h('div', { class: 'font-list' }, ...builtInNodes))
+  );
 }
 
 async function savePhoto(file) {
@@ -620,8 +885,8 @@ function contactRow(contact, index, total) {
 // Categories ----------------------------------------------------------------
 
 function categoriesTab() {
-  const categories = state.site.categories;
-  const kindSelect = select('kind', [['media', KIND_LABELS.media], ['experience', KIND_LABELS.experience]], 'media');
+  const categories = state.site.categories.filter((c) => c.kind !== 'experience');
+  const kindSelect = select('kind', [['media', KIND_LABELS.media]], 'media');
   const effectSelect = select('effect', EFFECTS.media, 'slide-row');
   kindSelect.addEventListener('change', () => {
     effectSelect.replaceChildren(...EFFECTS[kindSelect.value].map(([value, text]) => h('option', { value }, text)));
@@ -1292,31 +1557,6 @@ const FONT_USES = [
   ['inter', 'Inter', 'Body text, navigation and buttons (the site default).'],
 ];
 
-function fontsTab() {
-  return h(
-    'div',
-    { class: 'panel-stack' },
-    h(
-      'section',
-      { class: 'card' },
-      h('h2', {}, 'Fonts used on the site'),
-      h('p', { class: 'muted' }, 'Video title boxes can use any of the title fonts below. Pick one per photo or video in Photos & videos, or set the default in Profile & photo.'),
-      h(
-        'div',
-        { class: 'font-list' },
-        FONT_USES.map(([key, name, uses]) =>
-          h(
-            'article',
-            { class: 'font-card' },
-            h('p', { class: 'font-sample', style: { fontFamily: TITLE_FONT_STACKS[key] } }, `${name} · Video title 01`),
-            h('p', { class: 'muted' }, `${name}: ${uses}`)
-          )
-        )
-      )
-    )
-  );
-}
-
 // Experience ----------------------------------------------------------------
 
 function experienceTab() {
@@ -1329,6 +1569,28 @@ function experienceTab() {
   }
   const category = experienceCategories.find((c) => c.id === state.experienceCategoryId);
   const entries = category.experiences || [];
+
+  // Layout for this Experience page: cards per row and text alignment inside the cards.
+  const layoutForm = h(
+    'form',
+    {
+      class: 'card',
+      onsubmit: (event) => {
+        event.preventDefault();
+        const body = formObject(new FormData(layoutForm));
+        saveWith(() => api(`/categories/${category.id}`, { method: 'PUT', body }), 'Experience layout saved');
+      },
+    },
+    h('h2', {}, 'Experience layout'),
+    h('p', { class: 'muted' }, 'How the cards line up on the Experience page.'),
+    h(
+      'div',
+      { class: 'grid-2' },
+      h('label', { class: 'field' }, h('span', {}, 'Cards per row'), select('columns', COLUMN_CHOICES, String(category.columns || 3))),
+      h('label', { class: 'field' }, h('span', {}, 'Text alignment in cards'), select('align', ALIGN_OPTIONS, category.align || 'center'))
+    ),
+    h('div', { class: 'row-actions' }, h('button', { class: 'primary', type: 'submit' }, 'Save layout'))
+  );
 
   const addForm = h(
     'form',
@@ -1354,6 +1616,7 @@ function experienceTab() {
       state.experienceCategoryId = id;
       renderShell();
     }),
+    layoutForm,
     addForm,
     h(
       'section',
@@ -1367,7 +1630,7 @@ function experienceRow(entry, index, total) {
   const form = h(
     'form',
     {
-      class: 'card exp-row',
+      class: 'exp-main',
       onsubmit: (event) => {
         event.preventDefault();
         const body = formObject(new FormData(form));
@@ -1380,12 +1643,33 @@ function experienceRow(entry, index, total) {
     h(
       'div',
       { class: 'row-actions' },
-      h('button', { type: 'submit', class: 'primary small' }, 'Save'),
+      h('button', { type: 'submit', class: 'primary small' }, 'Save text'),
       moveButtons('experiences', entry.id, index, total),
       deleteButton('experiences', entry.id, 'experience entry')
     )
   );
-  return form;
+
+  // Text on the left, the picture (preview, then Apply) on the right, in one card.
+  const media = h(
+    'div',
+    { class: 'exp-side' },
+    h('span', { class: 'field-label' }, 'Background picture'),
+    pictureEditor({
+      url: entry.background?.url || '',
+      focus: entry.background || {},
+      frameClass: 'pe-exp',
+      sample: { title: entry.role || 'Role', text: entry.company || 'Company' },
+      onApply: (file, settings) => {
+        if (!file) return saveWith(() => api(`/experiences/${entry.id}`, { method: 'PUT', body: settings }), 'Picture settings saved');
+        const data = new FormData();
+        data.append('image', file);
+        Object.entries(settings).forEach(([key, value]) => data.append(key, String(value)));
+        return saveWith(() => api(`/experiences/${entry.id}/background`, { method: 'POST', form: data }), 'Picture saved');
+      },
+      onRemove: () => saveWith(() => api(`/experiences/${entry.id}`, { method: 'PUT', body: { clearBackground: true } }), 'Picture removed'),
+    })
+  );
+  return h('div', { class: 'card exp-row split-card' }, form, media);
 }
 
 // Feedback ----------------------------------------------------------------

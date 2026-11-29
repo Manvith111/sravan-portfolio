@@ -446,21 +446,24 @@ a.contact-line:hover .contact-value { color: var(--accent-2); }
 /* Experience timeline: a snake of horizontal rows. Row 1 runs left to right, row 2 right to left, and so on.
    --cols (items per row) and --n (items in this row) are set per row from the admin "Items per row" setting. */
 .timeline { --dot-y: 8px; position: relative; max-width: 1400px; margin: 0 auto; padding: 0 6vw; }
+/* Each row holds --n cards, each one column wide, and the row is centred on the page. A short last row
+   (one or two cards) is centred too instead of sitting in the first columns. */
 .tl-row {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
+  grid-template-columns: repeat(var(--n, 1), minmax(0, calc(100% / var(--cols, 3))));
+  justify-content: center;
   direction: ltr;
   padding-bottom: 56px;
 }
 .tl-row.is-rev { direction: rtl; }
-/* Horizontal line through the dots of this row, from the first dot to the last */
+/* Horizontal line through the dots of this row, from the first dot to the last, centred with the cards */
 .tl-row::before {
   content: '';
   position: absolute;
   top: calc(var(--dot-y) - 1px);
   height: 2px;
-  inset-inline-start: calc(100% / var(--cols, 3) / 2);
+  inset-inline-start: calc((100% - var(--n, 1) * 100% / var(--cols, 3)) / 2 + 100% / var(--cols, 3) / 2);
   width: calc((var(--n, 1) - 1) * 100% / var(--cols, 3));
   background: linear-gradient(var(--accent), var(--accent-2));
 }
@@ -893,7 +896,7 @@ a.contact-line:hover { border-color: rgba(255, 210, 63, 0.5); }
 }
 
 /* Vertical timeline inside each info box: a gradient rail, a ring for every entry. */
-.timeline {
+.info-timeline {
   position: relative;
   list-style: none;
   margin: 0;
@@ -901,7 +904,7 @@ a.contact-line:hover { border-color: rgba(255, 210, 63, 0.5); }
   display: grid;
   gap: 16px;
 }
-.timeline::before {
+.info-timeline::before {
   content: '';
   position: absolute;
   left: 6px;
@@ -911,8 +914,8 @@ a.contact-line:hover { border-color: rgba(255, 210, 63, 0.5); }
   border-radius: 2px;
   background: linear-gradient(180deg, var(--accent), var(--accent-2));
 }
-.timeline > li,
-.timeline > .contact-line {
+.info-timeline > li,
+.info-timeline > .contact-line {
   position: relative;
   display: block;
   margin: 0;
@@ -925,14 +928,14 @@ a.contact-line:hover { border-color: rgba(255, 210, 63, 0.5); }
   color: var(--text);
   min-height: 22px;
 }
-.timeline > .contact-line {
+.info-timeline > .contact-line {
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr);
   align-items: center;
   column-gap: 12px;
 }
-.timeline > li::before,
-.timeline > .contact-line::before {
+.info-timeline > li::before,
+.info-timeline > .contact-line::before {
   content: '';
   position: absolute;
   left: -28px;
@@ -945,14 +948,14 @@ a.contact-line:hover { border-color: rgba(255, 210, 63, 0.5); }
   background: var(--bg);
   display: block;
 }
-.timeline > li.muted::before { display: none; }
-.timeline > li:first-child::before,
-.timeline > .contact-line:first-child::before { background: var(--accent-2); border-color: var(--accent-2); }
-.timeline > .contact-line:hover .contact-value { color: var(--accent-2); }
+.info-timeline > li.muted::before { display: none; }
+.info-timeline > li:first-child::before,
+.info-timeline > .contact-line:first-child::before { background: var(--accent-2); border-color: var(--accent-2); }
+.info-timeline > .contact-line:hover .contact-value { color: var(--accent-2); }
 
 /* Timeline markers are arrows that point into each entry. Every entry is styled the same. */
-.timeline > li::before,
-.timeline > .contact-line::before {
+.info-timeline > li::before,
+.info-timeline > .contact-line::before {
   content: '';
   position: absolute;
   left: -25px;
@@ -966,36 +969,34 @@ a.contact-line:hover { border-color: rgba(255, 210, 63, 0.5); }
   background: none;
   box-sizing: border-box;
 }
-.timeline > li:first-child::before,
-.timeline > .contact-line:first-child::before { background: none; border-color: transparent transparent transparent var(--accent); border-left-color: var(--accent); }
-.timeline > li:not(.muted):hover::before,
-.timeline > .contact-line:hover::before { border-left-color: var(--accent-2); }
-.skills-list.timeline > li { font-size: 15px; line-height: 1.5; }
-.timeline > li::before,
-.timeline > .contact-line::before { border-right: 0; }
+.info-timeline > li:first-child::before,
+.info-timeline > .contact-line:first-child::before { background: none; border-color: transparent transparent transparent var(--accent); border-left-color: var(--accent); }
+.info-timeline > li:not(.muted):hover::before,
+.info-timeline > .contact-line:hover::before { border-left-color: var(--accent-2); }
+.skills-list.info-timeline > li { font-size: 15px; line-height: 1.5; }
+.info-timeline > li::before,
+.info-timeline > .contact-line::before { border-right: 0; }
 
-/* Timeline: the vertical line, then a horizontal connector to a notched arrow bullet for each entry. */
-.timeline { padding-left: 36px; }
-.timeline > li::before,
-.timeline > .contact-line::before,
-.timeline > li:first-child::before,
-.timeline > .contact-line:first-child::before {
+/* Timeline: the vertical line, then a horizontal connector to a circle marker for each entry. */
+.info-timeline { padding-left: 36px; }
+.info-timeline > li::before,
+.info-timeline > .contact-line::before,
+.info-timeline > li:first-child::before,
+.info-timeline > .contact-line:first-child::before {
   content: '';
   position: absolute;
-  left: -12px;
-  top: calc(0.75em - 6px);
+  left: -13px;
+  top: calc(0.75em - 5px);
   width: 10px;
-  height: 12px;
+  height: 10px;
   border: 0;
-  border-radius: 0;
+  border-radius: 50%;
   box-sizing: border-box;
   display: block;
   background: var(--accent);
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 12'%3E%3Cpath d='M0 0 L10 6 L0 12 L3 6 Z'/%3E%3C/svg%3E") center / contain no-repeat;
-          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 12'%3E%3Cpath d='M0 0 L10 6 L0 12 L3 6 Z'/%3E%3C/svg%3E") center / contain no-repeat;
 }
-.timeline > li::after,
-.timeline > .contact-line::after {
+.info-timeline > li::after,
+.info-timeline > .contact-line::after {
   content: '';
   position: absolute;
   left: -28px;
@@ -1006,64 +1007,64 @@ a.contact-line:hover { border-color: rgba(255, 210, 63, 0.5); }
   background: var(--accent);
   display: block;
 }
-.timeline > li:hover::before,
-.timeline > .contact-line:hover::before { background: var(--accent-2); }
-.timeline > li.muted::before,
-.timeline > li.muted::after { display: none; }
+.info-timeline > li:hover::before,
+.info-timeline > .contact-line:hover::before { background: var(--accent-2); }
+.info-timeline > li.muted::before,
+.info-timeline > li.muted::after { display: none; }
 
 /* Skills & tools: bigger arrows and connector lines, sized to match the list text. */
-.skills-list.timeline { padding-left: 46px; gap: 18px; }
-.skills-list.timeline::before { left: 7px; width: 3px; }
-.skills-list.timeline > li::before,
-.skills-list.timeline > li:first-child::before {
+.skills-list.info-timeline { padding-left: 46px; gap: 18px; }
+.skills-list.info-timeline::before { left: 7px; width: 3px; }
+.skills-list.info-timeline > li::before,
+.skills-list.info-timeline > li:first-child::before {
   left: -16px;
   top: calc(0.75em - 9px);
   width: 14px;
   height: 18px;
 }
-.skills-list.timeline > li::after {
+.skills-list.info-timeline > li::after {
   left: -38px;
   top: calc(0.75em - 1.5px);
   width: 22px;
   height: 3px;
 }
-.skills-list.timeline > li { font-size: 16px; }
+.skills-list.info-timeline > li { font-size: 16px; }
 
 /* Final sizing: every info box uses the same marker, line and spacing as More information. */
-.skills-list.timeline { padding-left: 36px; gap: 16px; }
-.skills-list.timeline::before { left: 6px; width: 2px; }
-.skills-list.timeline > li::before,
-.skills-list.timeline > li:first-child::before {
+.skills-list.info-timeline { padding-left: 36px; gap: 16px; }
+.skills-list.info-timeline::before { left: 6px; width: 2px; }
+.skills-list.info-timeline > li::before,
+.skills-list.info-timeline > li:first-child::before {
   left: -12px;
   top: calc(0.75em - 6px);
   width: 10px;
   height: 12px;
 }
-.skills-list.timeline > li::after {
+.skills-list.info-timeline > li::after {
   left: -28px;
   top: calc(0.75em - 1px);
   width: 16px;
   height: 2px;
 }
-.skills-list.timeline > li { font-size: 15px; }
-.info-box .timeline { gap: 16px; }
+.skills-list.info-timeline > li { font-size: 15px; }
+.info-box .info-timeline { gap: 16px; }
 /* One even border on every info box. */
 .info-box { border: 1px solid #34343b; border-radius: var(--radius); }
 
 /* Large arrows and connectors, the same in all three info boxes. */
-.info-box .timeline { padding-left: 46px; }
-.info-box .timeline::before { left: 6px; width: 3px; }
-.info-box .timeline > li::before,
-.info-box .timeline > .contact-line::before,
-.info-box .timeline > li:first-child::before,
-.info-box .timeline > .contact-line:first-child::before {
+.info-box .info-timeline { padding-left: 46px; }
+.info-box .info-timeline::before { left: 6px; width: 3px; }
+.info-box .info-timeline > li::before,
+.info-box .info-timeline > .contact-line::before,
+.info-box .info-timeline > li:first-child::before,
+.info-box .info-timeline > .contact-line:first-child::before {
   left: -20px;
   top: calc(0.75em - 10px);
   width: 16px;
   height: 20px;
 }
-.info-box .timeline > li::after,
-.info-box .timeline > .contact-line::after {
+.info-box .info-timeline > li::after,
+.info-box .info-timeline > .contact-line::after {
   left: -38px;
   top: calc(0.75em - 1.5px);
   width: 18px;
@@ -1071,19 +1072,121 @@ a.contact-line:hover { border-color: rgba(255, 210, 63, 0.5); }
 }
 
 /* Slightly smaller arrows and connectors, same in all three info boxes. */
-.info-box .timeline > li::before,
-.info-box .timeline > .contact-line::before,
-.info-box .timeline > li:first-child::before,
-.info-box .timeline > .contact-line:first-child::before {
+.info-box .info-timeline > li::before,
+.info-box .info-timeline > .contact-line::before,
+.info-box .info-timeline > li:first-child::before,
+.info-box .info-timeline > .contact-line:first-child::before {
   left: -20px;
   top: calc(0.75em - 8px);
   width: 13px;
   height: 16px;
 }
-.info-box .timeline > li::after,
-.info-box .timeline > .contact-line::after {
+.info-box .info-timeline > li::after,
+.info-box .info-timeline > .contact-line::after {
   left: -38px;
   top: calc(0.75em - 1.25px);
   width: 18px;
   height: 2.5px;
 }
+
+/* Four-box grid between the hero and Experience: skills, tools used, services, more information. */
+.info-grid {
+  box-sizing: border-box;
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: 24px;
+  align-content: center;
+  padding: 90px 6vw 60px;
+}
+.info-grid .grid-box { height: 100%; box-sizing: border-box; position: relative; overflow: hidden; }
+/* Background picture for a box: sits behind the text, at the opacity chosen in the admin panel */
+.grid-bg { position: absolute; inset: 0; background-size: cover; background-position: center; pointer-events: none; z-index: 0; }
+.info-grid .grid-box > *:not(.grid-bg) { position: relative; z-index: 1; }
+.info-grid .grid-box.has-bg > .info-box-title, .info-grid .grid-box.has-bg > .bullet-list, .info-grid .grid-box.has-bg > .muted { text-shadow: 0 1px 6px rgba(0,0,0,0.6); }
+.bullet-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.bullet-list li { position: relative; padding-left: 22px; font-size: 16px; line-height: 1.5; color: var(--text); }
+.bullet-list li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.55em;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent-2);
+}
+@media (max-width: 1100px) { .info-grid { min-height: auto; } }
+@media (max-width: 600px) { .info-grid { grid-template-columns: 1fr; padding: 40px 6vw; } }
+
+/* ---- Grid info: plain boxes (no top bar, no numbers), white border on hover, columns from the admin setting ---- */
+.info-grid { grid-template-columns: repeat(var(--grid-cols, 2), minmax(0, 1fr)); }
+@media (max-width: 600px) { .info-grid { grid-template-columns: 1fr; } }
+.info-grid .grid-box::before,
+.info-grid .grid-box::after { content: none; display: none; }
+.info-grid .grid-box { border: 2px solid var(--line); transition: border-color 0.25s var(--ease); }
+.info-grid .grid-box:hover { border-color: #ffffff; }
+.grid-heading { margin: 0 0 18px; color: var(--text); font-family: Anton, Impact, sans-serif; font-weight: 400; }
+.grid-empty { color: var(--muted); }
+
+/* Bullet styles chosen in Grid info */
+.bullet-list.bullet-dot li::before,
+.bullet-list.bullet-square li::before { content: ''; }
+.bullet-list.bullet-square li::before { border-radius: 0; }
+.bullet-list.bullet-dash li { padding-left: 22px; }
+.bullet-list.bullet-dash li::before { content: '–'; width: auto; height: auto; top: 0; border-radius: 0; background: none; color: var(--accent-2); font-weight: 700; }
+ol.bullet-list.bullet-number { list-style: decimal; padding-left: 26px; display: grid; gap: 12px; }
+ol.bullet-list.bullet-number li { padding-left: 0; color: var(--text); }
+ol.bullet-list.bullet-number li::marker { color: var(--accent-2); font-weight: 700; }
+.bullet-list.bullet-none li { padding-left: 0; }
+.bullet-list.bullet-none li::before { display: none; }
+
+/* Experience card background picture, under the text */
+.tl-card.has-bg > *:not(.tl-bg) { position: relative; z-index: 1; }
+.tl-bg { position: absolute; inset: 0; background-size: cover; background-position: center; pointer-events: none; z-index: 0; }
+
+/* ---- Grid box corner radius and hover effects (set in Grid info) ---- */
+.info-grid .grid-box { border-radius: var(--box-radius, 12px); }
+.info-grid .grid-box .grid-bg { border-radius: inherit; }
+.info-grid.hover-border .grid-box:hover { border-color: #ffffff; }
+.info-grid.hover-lift .grid-box { transition: transform 0.3s var(--ease), border-color 0.25s var(--ease); }
+.info-grid.hover-lift .grid-box:hover { transform: translateY(-6px); }
+.info-grid.hover-zoom .grid-box { transition: transform 0.3s var(--ease), border-color 0.25s var(--ease); }
+.info-grid.hover-zoom .grid-box:hover { transform: scale(1.03); }
+
+/* ---- Profile photo hover (set in Profile & photo) ---- */
+.hero-photo { transition: scale 0.4s var(--ease), box-shadow 0.4s var(--ease), outline-color 0.4s var(--ease); }
+.hero-photo.photo-hover-zoom:hover { scale: 1.05; }
+.hero-photo.photo-hover-glow:hover { box-shadow: 0 0 48px rgba(255, 210, 63, 0.55); }
+.hero-photo.photo-hover-border { outline: 0 solid #ffffff; outline-offset: 4px; }
+.hero-photo.photo-hover-border:hover { outline: 3px solid #ffffff; }
+
+/* ---- Cursor tilt: the box or photo leans toward the pointer ---- */
+.info-grid.hover-tilt .grid-box { transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform 0.25s var(--ease), border-color 0.25s var(--ease); transform-style: preserve-3d; }
+.info-grid.hover-tilt .grid-box:hover { border-color: #ffffff; }
+.hero-photo.photo-hover-tilt { transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform 0.25s var(--ease), box-shadow 0.4s var(--ease); }
+
+/* Bottom of the page: "Leave feedback" and "Contact details" as two cards side by side */
+.contact { align-items: stretch; }
+.contact-card {
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  padding: 30px 28px;
+  box-sizing: border-box;
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+.contact-card h3 { font-size: 34px; margin: 0 0 6px; }
+.contact-card-details .contact-list { display: grid; gap: 12px; }
+
+/* ---- Grid box layouts (set per box in Grid info) ---- */
+.info-grid .layout-center { text-align: center; }
+.info-grid .layout-center .bullet-list { justify-items: center; }
+.info-grid .layout-center .bullet-list li { padding-left: 0; text-align: center; }
+.info-grid .layout-center .bullet-list li::before { display: none; }
+.info-grid .layout-overlay .grid-heading { font-size: 1.25em; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8); }
+.info-grid .layout-overlay .grid-bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 25%, rgba(0, 0, 0, 0.85) 100%); }
+@media (max-width: 600px) { .info-grid .layout-split { grid-template-columns: 1fr !important; } }

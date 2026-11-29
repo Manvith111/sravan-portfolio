@@ -7,7 +7,7 @@
 // Keep the defaults and font list in step with the server copy in src/validation.js.
 
 // skills, contact and more are the three boxes (skills and tools, contact details, more information).
-export const FIXED_ELEMENTS = ['name', 'photo', 'bio', 'skills', 'contact', 'more'];
+export const FIXED_ELEMENTS = ['name', 'photo', 'bio'];
 export const ELEMENT_LABELS = {
   name: 'Name',
   photo: 'Photo',

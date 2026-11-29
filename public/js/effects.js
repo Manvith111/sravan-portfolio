@@ -241,3 +241,21 @@ export function attachParallax(element) {
     element.style.setProperty('--py', `${offset.toFixed(1)}px`);
   });
 }
+
+// Cursor tilt: the element leans toward the pointer (up to `strength` degrees), and eases back when the pointer leaves.
+export function attachCursorTilt(element, strength = 10) {
+  if (reduceMotion.matches || element.dataset.cursorTilt) return;
+  element.dataset.cursorTilt = '1';
+  element.addEventListener('pointermove', (event) => {
+    if (event.pointerType === 'touch') return;
+    const box = element.getBoundingClientRect();
+    const x = (event.clientX - box.left) / box.width;
+    const y = (event.clientY - box.top) / box.height;
+    element.style.setProperty('--rx', `${((0.5 - y) * strength).toFixed(2)}deg`);
+    element.style.setProperty('--ry', `${((x - 0.5) * strength).toFixed(2)}deg`);
+  });
+  element.addEventListener('pointerleave', () => {
+    element.style.setProperty('--rx', '0deg');
+    element.style.setProperty('--ry', '0deg');
+  });
+}

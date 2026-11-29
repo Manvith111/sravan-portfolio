@@ -1,0 +1,93 @@
+/* Grid info canvas in the admin panel (see grid-editor.js). The boxes look like the visitor page; the rules are
+   scoped to .gc-grid so they do not reach the rest of the admin. Toolbar, canvas and panel reuse layout-editor.css. */
+
+.gc-grid {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: repeat(var(--grid-cols, 2), minmax(0, 1fr));
+  gap: 18px;
+  align-content: start;
+  padding: 24px;
+  min-height: 100%;
+}
+.gc-empty { color: #9d9ba3; margin: 0; }
+
+.gc-grid .info-box {
+  position: relative;
+  box-sizing: border-box;
+  min-width: 0;
+  overflow: hidden;
+  padding: 22px 22px 24px;
+  border: 2px solid rgba(255, 255, 255, 0.09);
+  border-radius: var(--box-radius, 12px);
+  background: #151518;
+  color: #f4f1ea;
+}
+.gc-grid.hover-border .info-box:hover { border-color: #ffffff; }
+.gc-grid .info-box.is-dragging { opacity: 0.6; }
+
+.gc-grid .grid-bg { position: absolute; inset: 0; background-size: cover; background-position: center; pointer-events: none; border-radius: inherit; }
+.gc-grid .grid-box > *:not(.grid-bg) { position: relative; z-index: 1; }
+.gc-grid .layout-center { text-align: center; }
+.gc-grid .layout-overlay .grid-bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 25%, rgba(0, 0, 0, 0.85) 100%);
+}
+
+.gc-grid .grid-heading {
+  margin: 0 0 14px;
+  font-family: Anton, Impact, sans-serif;
+  font-weight: 400;
+  font-size: 26px;
+  line-height: 1.1;
+  color: #f4f1ea;
+}
+.gc-grid .grid-empty { color: #9d9ba3; margin: 0; }
+
+.gc-grid .bullet-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.gc-grid .bullet-list li { position: relative; padding-left: 20px; font-size: 15px; color: #f4f1ea; }
+.gc-grid .bullet-list.bullet-dot li::before,
+.gc-grid .bullet-list.bullet-square li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.5em;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ffd23f;
+}
+.gc-grid .bullet-list.bullet-square li::before { border-radius: 0; }
+.gc-grid .bullet-list.bullet-dash li { padding-left: 22px; }
+.gc-grid .bullet-list.bullet-dash li::before { content: '–'; position: absolute; left: 0; top: 0; color: #ffd23f; font-weight: 700; }
+.gc-grid ol.bullet-list.bullet-number { list-style: decimal; padding-left: 26px; }
+.gc-grid ol.bullet-list.bullet-number li { padding-left: 0; }
+.gc-grid ol.bullet-list.bullet-number li::marker { color: #ffd23f; font-weight: 700; }
+.gc-grid .bullet-list.bullet-none li { padding-left: 0; }
+
+/* Selected box and the grid background */
+.le-canvas.gc-canvas .grid-box.is-selected { outline: 2px solid #6955ff; outline-offset: 3px; }
+.le-canvas.gc-canvas.is-grid-selected { outline: 2px solid #6955ff; outline-offset: -2px; }
+.gc-canvas .grid-box { cursor: grab; }
+.gc-canvas.is-dragging, .gc-canvas.is-dragging .grid-box { cursor: grabbing; }
+
+/* Heading and points: each one is dragged inside its box and double-clicked to type. */
+.gc-grid [data-part] { cursor: move; }
+.gc-grid [data-part].is-part-selected { outline: 1px solid #6955ff; outline-offset: 4px; }
+.gc-grid [data-part].is-moving { opacity: 0.85; }
+.gc-grid [data-part][contenteditable='true'] { cursor: text; outline: 1px dashed #ffd23f; outline-offset: 4px; }
+
+/* Box and resize handle: the handle sits at the bottom right of the selected heading or points. */
+.gc-grid .grid-box { position: relative; }
+.gc-grid .gc-handle {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 3px;
+  background: #6955ff;
+  cursor: nwse-resize;
+  z-index: 5;
+}

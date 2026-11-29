@@ -2,6 +2,7 @@
 
 const { sortOrder } = require('./records');
 const { DEFAULT_TITLE_FONT, DEFAULT_TITLE_SIZE, DEFAULT_COLUMNS, DEFAULT_TITLE_BOX } = require('./validation');
+const { DEFAULT_TEXT_STYLES, DEFAULT_GRID_INFO, legacyGridBoxes } = require('./styles');
 
 // Items saved before title boxes existed get the default box.
 function withTitleBox(item) {
@@ -13,14 +14,24 @@ function withTitleBox(item) {
 const PROFILE_DEFAULTS = {
   skills: ['DaVinci Resolve', 'Storytelling', 'Shortform video editing', 'Longform video editing', 'SFX / sound design', 'Grading'],
   moreInfo: 'Video editor\nMotion graphic designer\nAI video generator\n2 years of experience',
+  tools: ['DaVinci Resolve'],
+  services: ['Shortform video editing', 'Longform video editing', 'SFX / sound design', 'Grading', 'Podcast editing'],
   photoShape: 'square',
   titleFont: DEFAULT_TITLE_FONT,
   titleSize: DEFAULT_TITLE_SIZE,
+  textStyles: DEFAULT_TEXT_STYLES,
+  gridInfo: DEFAULT_GRID_INFO,
+  customFonts: [],
 };
+
+// Boxes saved before the Grid info page existed are shown from the old fields until the admin saves them.
+function withGridBoxes(profile) {
+  return { ...profile, gridBoxes: profile.gridBoxes ?? legacyGridBoxes(profile) };
+}
 
 function buildSitePayload(state) {
   return {
-    profile: { ...PROFILE_DEFAULTS, ...state.profile },
+    profile: withGridBoxes({ ...PROFILE_DEFAULTS, ...state.profile }),
     testimonials: buildTestimonials(state),
     contacts: sortOrder(state.contacts),
     categories: sortOrder(state.categories).map((category) => {
@@ -50,6 +61,9 @@ function buildAdminPayload(state) {
 // Every local upload URL the site currently references, so unused files can be removed.
 function referencedUploads(state) {
   const urls = new Set([state.profile.photo]);
+  for (const box of state.profile.gridBoxes || []) urls.add(box.background?.url);
+  for (const font of state.profile.customFonts || []) urls.add(font.url);
+  for (const entry of state.experiences || []) urls.add(entry.background?.url);
   for (const item of state.items) {
     urls.add(item.file);
     urls.add(item.poster);

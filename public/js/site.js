@@ -1,5 +1,10 @@
 import { h } from './dom.js';
-import { infoBoxElement, INFO_BOX_IDS } from './info-boxes.js';
+import { gridBoxElement } from './info-boxes.js';
+import { customFontCss, findTextStyle, textStyleCss } from './fonts.js';
+import { focusStyle, pictureFocusStyle, sizePx } from './picture.js';
+
+
+// Vertical placement of the text inside a grid box.
 import { contactLogo } from './logos.js';
 import { applyHeroLayout, followViewport, normalizeLayout } from './layout.js';
 import {
@@ -9,6 +14,7 @@ import {
   attachDepthRail,
   attachScrollProgress,
   attachParallax,
+  attachCursorTilt,
 } from './effects.js';
 
 const TYPE_NAMES = {
@@ -83,13 +89,16 @@ function renderHero(profile) {
   applyTitleStyle(profile);
   $('heroName').textContent = profile.name;
   $('heroPhoto').classList.toggle('is-circle', profile.photoShape === 'circle');
+  const photoHover = ['zoom', 'glow', 'border', 'tilt'].includes(profile.photoHover) ? profile.photoHover : 'none';
+  $('heroPhoto').classList.add(`photo-hover-${photoHover}`);
+  if (photoHover === 'tilt') attachCursorTilt($('heroPhoto'), 12);
   $('heroBio').textContent = profile.bio || '';
   $('footerName').textContent = profile.name;
   $('footerYear').textContent = String(new Date().getFullYear());
 
   const photo = $('heroPhoto');
   const visual = profile.photo
-    ? h('img', { src: profile.photo, alt: profile.name })
+    ? h('img', { src: profile.photo, alt: profile.name, style: focusStyle(profile.photoFocus) })
     : h('span', { class: 'photo-placeholder' }, initials(profile.name));
   photo.prepend(visual);
   renderHeroLayout(profile);
@@ -394,8 +403,17 @@ function attachGridFit() {
 }
 
 // Horizontal snake: entries fill rows of `columns` items. Row 1 runs left to right, row 2 right to left, and so on.
-function renderTimeline(entries, columns = 3) {
+// The picture behind an experience card, at the opacity set in the admin panel.
+function experienceBackground(background) {
+  const url = /^\/uploads\/[\w.-]+$/.test(background.url) ? background.url : '';
+  const opacity = Math.min(100, Math.max(0, Number(background.opacity) || 0));
+  return h('div', { class: 'tl-bg', 'aria-hidden': 'true', style: { backgroundImage: `url("${url}")`, ...pictureFocusStyle(background) } });
+}
+
+// align: text alignment inside each card (left, center or right), set per Experience category.
+function renderTimeline(entries, columns = 3, align = 'center') {
   const perRow = Math.max(1, Math.min(6, Number(columns) || 3));
+  const textAlign = ['left', 'center', 'right'].includes(align) ? align : 'center';
   const rows = [];
   for (let start = 0; start < entries.length; start += perRow) rows.push(entries.slice(start, start + perRow));
   return h(
@@ -415,7 +433,8 @@ function renderTimeline(entries, columns = 3) {
             h('span', { class: 'tl-dot' }),
             h(
               'div',
-              { class: 'tl-card', dataset: { tilt: '6' } },
+              { class: `tl-card${entry.background?.url ? ' has-bg' : ''}`, dataset: { tilt: '6' }, style: { textAlign } },
+              entry.background?.url ? experienceBackground(entry.background) : null,
               entry.period ? h('p', { class: 'tl-period' }, entry.period) : null,
               h('h3', {}, entry.role),
               [entry.company, entry.location].some(Boolean)
@@ -433,7 +452,7 @@ function renderTimeline(entries, columns = 3) {
 function renderSectionBody(category) {
   if (category.effect === 'timeline') {
     const entries = category.experiences || [];
-    return entries.length ? renderTimeline(entries, category.columns) : emptyState('Experience entries appear here once added in the admin panel.');
+    return entries.length ? renderTimeline(entries, category.columns, category.align) : emptyState('Experience entries appear here once added in the admin panel.');
   }
   const items = category.items || [];
   if (!items.length) return emptyState('Photos and videos for this category appear here once added in the admin panel.');
@@ -501,23 +520,43 @@ function contactRows(contacts) {
   });
 }
 
-// The three boxes under the hero: skills and tools, contact details, more information.
-// With a saved page layout the three boxes are canvas elements, placed like the rest of the top of the page.
-// Without one (classic top) they sit in a row directly under the hero.
-function renderInfoBoxes(profile, contacts) {
-  const data = { skills: profile.skills || [], more: profile.moreInfo || '', contacts, links: true };
-  if (profile.layout) {
-    const hero = document.querySelector('.hero');
-    const nodes = {};
-    for (const id of INFO_BOX_IDS) {
-      nodes[id] = infoBoxElement(id, data);
-      hero.append(nodes[id]);
-    }
-    applyHeroLayout(nodes, profile.layout);
-    return;
-  }
-  const row = h('section', { class: 'info-boxes', 'aria-label': 'Skills, contact details and more information' }, ...INFO_BOX_IDS.map((id) => infoBoxElement(id, data)));
-  document.querySelector('.hero').after(row);
+// The Grid info boxes between the hero and Experience: as many boxes as the admin sets, in the chosen number of columns.
+function renderInfoBoxes(profile) {
+  const boxes = profile.gridBoxes || [];
+  if (!boxes.length) return;
+  const settings = profile.gridInfo || {};
+  const styles = profile.textStyles || [];
+  const fonts = profile.customFonts || [];
+  const heading = findTextStyle(styles, settings.headingStyle);
+  const content = findTextStyle(styles, settings.contentStyle);
+  const look = {
+    heading: { ...textStyleCss(heading, fonts) },
+    content: { ...textStyleCss(content, fonts) },
+    bullet: settings.bullet || 'dot',
+    customFonts: fonts,
+  };
+  // Size levels 1 to 10 override the text style's size; 0 keeps it.
+  look.heading.fontSize = sizePx(settings.headingSize) || look.heading.fontSize;
+  look.content.fontSize = sizePx(settings.contentSize) || look.content.fontSize;
+  const hover = ['none', 'border', 'lift', 'zoom', 'tilt'].includes(settings.hover) ? settings.hover : 'border';
+  look.box = { display: 'flex', flexDirection: 'column' };
+  const grid = h(
+    'section',
+    {
+      class: `info-grid hover-${hover}`,
+      style: { '--grid-cols': String(settings.columns || 2), '--box-radius': `${settings.radius ?? 12}px` },
+      'aria-label': 'Grid information',
+    },
+    boxes.map((box) => gridBoxElement(box, look))
+  );
+  document.getElementById('sections').before(grid);
+  if (hover === 'tilt') grid.querySelectorAll('.grid-box').forEach((box) => attachCursorTilt(box, 8));
+}
+
+// Writes the uploaded fonts into the page so text styles can use them.
+function injectCustomFonts(customFonts) {
+  const style = document.getElementById('customFonts') || document.head.appendChild(Object.assign(document.createElement('style'), { id: 'customFonts' }));
+  style.textContent = customFontCss(customFonts);
 }
 
 function renderContacts(contacts) {
@@ -636,7 +675,8 @@ async function init() {
     renderSections(site.categories);
     renderTestimonials(site.testimonials || []);
     renderContacts(site.contacts);
-    renderInfoBoxes(site.profile, site.contacts);
+    injectCustomFonts(site.profile.customFonts || []);
+    renderInfoBoxes(site.profile);
     activateEffects();
   } catch (error) {
     $('sections').replaceChildren(emptyState(`${error.message}. Please refresh the page.`));

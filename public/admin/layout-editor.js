@@ -469,7 +469,6 @@ function setShape(ctx, value) {
 
 function renderAllText(ctx) {
   for (const id of INLINE_TEXT) textOf(ctx.nodes[id]).textContent = textFor(ctx, id);
-  for (const id of INFO_BOX_IDS) refreshInfoBox(ctx, id);
   for (const box of ctx.state.layout.boxes) textOf(ctx.nodes[box.id]).textContent = box.text;
   renderPhoto(ctx);
 }

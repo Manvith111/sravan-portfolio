@@ -178,7 +178,7 @@ function parseTitleBox(input) {
   };
 }
 
-function validateCategory(input, { kind, effect, name, description, columns }) {
+function validateCategory(input, { kind, effect, name, description, columns, align }) {
   const categoryKind = kind ?? 'media';
   if (!CATEGORY_KINDS.includes(categoryKind)) throw httpError(400, 'Category kind must be media or experience');
 
@@ -193,13 +193,15 @@ function validateCategory(input, { kind, effect, name, description, columns }) {
     name: requireText(name, 'Name', 60),
     description: cleanText(description, 300),
     columns: parseColumns(columns),
+    // Text alignment inside the experience cards.
+    align: ['left', 'center', 'right'].includes(align) ? align : 'center',
   };
 }
 
 // Canvas layout for the top of the visitor page (name, photo, labels, bio). Positions and sizes are percentages
 // of the canvas width, so the layout scales with the screen. Must match DEFAULT_HERO_LAYOUT in public/js/layout.js.
 // skills, contact and more are the three boxes (skills and tools, contact details, more information).
-const HERO_ELEMENT_IDS = ['name', 'photo', 'bio', 'skills', 'contact', 'more'];
+const HERO_ELEMENT_IDS = ['name', 'photo', 'bio'];
 const DEFAULT_HERO_ELEMENT = {
   font: DEFAULT_TITLE_FONT,
   size: 2,
