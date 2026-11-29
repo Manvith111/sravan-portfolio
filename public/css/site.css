@@ -70,8 +70,8 @@ p { margin: 0; }
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
-.brand-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 18px var(--accent); }
-.nav { grid-column: 2; display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: center; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; }
+.brand-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); }
+.nav { grid-column: 2; display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: center; font-size: 14px; }
 .nav a { text-decoration: none; color: var(--muted); transition: color 0.2s; }
 .nav a:hover { color: var(--text); }
 
@@ -106,7 +106,7 @@ p { margin: 0; }
   width: min(30vw, 420px);
   aspect-ratio: 1;
   overflow: hidden;
-  background: #ff6a00;
+  background: #1c1c20;
   box-shadow: none;
 }
 .hero-photo img,
@@ -167,14 +167,54 @@ p { margin: 0; }
   left: 50%;
   bottom: 28px;
   transform: translateX(-50%);
-  font-size: 12px;
-  letter-spacing: 0.3em;
-  text-transform: uppercase;
+  font-size: 13px;
   color: var(--muted);
   text-decoration: none;
-  animation: bob 2.2s ease-in-out infinite;
 }
-@keyframes bob { 50% { transform: translate(-50%, 8px); } }
+
+/* Three boxes under the hero: skills and tools, contact details, more information */
+.info-boxes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  padding: 40px 6vw 56px;
+  background: var(--bg);
+}
+.info-box {
+  padding: 26px 26px 28px;
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  min-width: 0;
+}
+.info-box-title { font-size: clamp(26px, 2.6vw, 38px); color: var(--text); margin-bottom: 18px; }
+.skills-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.skills-list li { position: relative; padding-left: 20px; font-size: 16px; color: var(--text); }
+.skills-list li::before { content: ''; position: absolute; left: 0; top: 0.5em; width: 8px; height: 8px; border-radius: 50%; background: var(--accent-2); }
+.skills-list li.muted { color: var(--muted); padding-left: 0; }
+.skills-list li.muted::before { display: none; }
+/* Contact rows in the box: a fixed logo column, then the value. Every row has the same height so they line up. */
+.info-box .contact-list { display: grid; gap: 12px; }
+.contact-line {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 12px;
+  min-height: 28px;
+  color: var(--text);
+  text-decoration: none;
+  font-size: 15px;
+  line-height: 1.3;
+}
+.contact-logo { width: 28px; height: 28px; display: grid; place-items: center; }
+.contact-logo svg { display: block; width: 18px; height: 18px; }
+.contact-value { min-width: 0; overflow-wrap: anywhere; }
+a.contact-line:hover .contact-value { color: var(--accent-2); }
+.info-box-text { color: var(--muted); font-size: 15px; line-height: 1.6; white-space: pre-line; }
+@media (max-width: 900px) {
+  .info-boxes { grid-template-columns: 1fr; gap: 16px; padding: 28px 6vw 40px; }
+  .info-box { padding: 20px 18px 22px; }
+}
 
 .intro { animation: rise 1s var(--ease) both; }
 .hero-right.intro { animation-delay: 0.15s; }
@@ -215,7 +255,7 @@ p { margin: 0; }
 /* Sections */
 .section { position: relative; padding: 72px 0 24px; }
 .section-head { display: grid; gap: 10px; padding: 0 6vw; margin-bottom: 44px; }
-.section-head .num { font-size: 13px; letter-spacing: 0.25em; color: var(--accent); }
+.section-head .num { font-size: 14px; color: var(--accent); }
 .section-head h2 { font-size: clamp(54px, 10vw, 160px); }
 .section-desc { color: var(--muted); max-width: 60ch; }
 .empty { padding: 0 6vw; color: var(--muted); }
@@ -232,6 +272,16 @@ p { margin: 0; }
   outline: none;
 }
 .card:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+/* White frame drawn over a video card while its video plays */
+.card.is-playing::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 3px solid #ffffff;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 4;
+}
 /* The frame follows each file's own proportions; a very tall file is capped and shown whole on black */
 .card-media { position: relative; overflow: hidden; background: #000; }
 /* Photos and videos show in full: they shrink to fit and the empty space stays black */
@@ -393,52 +443,69 @@ p { margin: 0; }
 .grid > .reveal { min-width: 0; }
 .grid > .reveal > .card { width: 100%; max-width: 760px; margin: 0 auto; }
 
-/* Experience timeline */
-.timeline { list-style: none; position: relative; max-width: 1100px; margin: 0 auto; padding: 0 6vw; }
-.timeline::before {
+/* Experience timeline: a snake of horizontal rows. Row 1 runs left to right, row 2 right to left, and so on.
+   --cols (items per row) and --n (items in this row) are set per row from the admin "Items per row" setting. */
+.timeline { --dot-y: 8px; position: relative; max-width: 1400px; margin: 0 auto; padding: 0 6vw; }
+.tl-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
+  direction: ltr;
+  padding-bottom: 56px;
+}
+.tl-row.is-rev { direction: rtl; }
+/* Horizontal line through the dots of this row, from the first dot to the last */
+.tl-row::before {
   content: '';
   position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 50%;
-  width: 2px;
-  transform: translateX(-50%);
-  background: linear-gradient(var(--accent), var(--accent-2), transparent);
+  top: calc(var(--dot-y) - 1px);
+  height: 2px;
+  inset-inline-start: calc(100% / var(--cols, 3) / 2);
+  width: calc((var(--n, 1) - 1) * 100% / var(--cols, 3));
+  background: linear-gradient(var(--accent), var(--accent-2));
 }
-.tl-item { position: relative; width: 50%; padding: 0 40px 56px; }
-.tl-item.left { margin-left: 0; }
-.tl-item.right { margin-left: 50%; }
-.tl-item.reveal.left { transform: translateX(-70px); }
-.tl-item.reveal.right { transform: translateX(70px); }
-.tl-item.reveal.in { transform: none; }
+/* Turn at the end of the row: a line down to the first dot of the next row */
+.tl-row:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: var(--dot-y);
+  bottom: calc(-1 * var(--dot-y));
+  inset-inline-end: calc(100% / var(--cols, 3) / 2 - 1px);
+  width: 2px;
+  background: var(--accent-2);
+}
+.tl-item { position: relative; direction: ltr; min-width: 0; padding: 36px 16px 0; }
 .tl-dot {
   position: absolute;
-  top: 30px;
+  top: 0;
+  left: 50%;
   width: 16px;
   height: 16px;
+  margin-left: -8px;
   border-radius: 50%;
   background: var(--accent);
-  box-shadow: 0 0 0 6px rgba(255, 90, 31, 0.18), 0 0 24px var(--accent);
 }
-.tl-item.left .tl-dot { right: -8px; }
-.tl-item.right .tl-dot { left: -8px; }
 .tl-card {
   position: relative;
   overflow: hidden;
   padding: 26px 26px 24px;
-  background: linear-gradient(160deg, #1d1d22, #111113);
+  background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  box-shadow: 0 30px 60px -32px rgba(0, 0, 0, 0.9);
 }
-.tl-period { color: var(--accent); font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; margin-bottom: 8px; }
+/* Experience text is real content, so it reads at body size with a clear weight */
+.tl-period { color: var(--accent); font-size: 16px; font-weight: 600; margin-bottom: 8px; }
 .tl-card h3 { font-family: Anton, Impact, sans-serif; font-weight: 400; font-size: clamp(24px, 3vw, 36px); text-transform: uppercase; margin-bottom: 6px; }
-.tl-company { color: var(--muted); margin-bottom: 12px; }
-.tl-desc { line-height: 1.65; color: #d6d3cc; }
+.tl-company { color: var(--text); font-size: 17px; font-weight: 500; margin-bottom: 12px; }
+.tl-desc { font-size: 17px; line-height: 1.6; color: var(--text); }
 
 /* Contact */
-.contact { padding: 120px 6vw 80px; border-top: 1px solid var(--line); }
-.contact > h2 { font-size: clamp(48px, 9vw, 140px); margin-bottom: 40px; }
+/* Feedback form on the left, contact details on the right */
+.contact { padding: 120px 6vw 80px; border-top: 1px solid var(--line); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; align-items: start; }
+.contact > h2 { grid-column: 1 / -1; font-size: clamp(48px, 9vw, 140px); margin-bottom: 40px; }
+@media (max-width: 900px) {
+  .contact { grid-template-columns: 1fr; gap: 40px; }
+}
 .glass {
   position: relative;
   background: rgba(255, 255, 255, 0.04);
@@ -448,7 +515,7 @@ p { margin: 0; }
   backdrop-filter: blur(10px);
   overflow: hidden;
 }
-.feedback-form { display: grid; gap: 14px; align-content: start; max-width: 760px; }
+.feedback-form { display: grid; gap: 14px; align-content: start; }
 .feedback-form h3 { font-size: 34px; }
 .feedback-form input,
 .feedback-form textarea {
@@ -476,8 +543,6 @@ p { margin: 0; }
   color: #000;
   font: inherit;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   text-decoration: none;
   cursor: pointer;
   transition: transform 0.2s, box-shadow 0.2s;
@@ -494,8 +559,6 @@ p { margin: 0; }
   border: 1px solid var(--line);
   color: var(--text);
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   text-decoration: none;
   transition: background 0.2s, border-color 0.2s;
 }
@@ -506,9 +569,7 @@ p { margin: 0; }
   gap: 18px;
   padding: 28px 6vw 40px;
   color: var(--muted);
-  font-size: 13px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-size: 14px;
   text-align: center;
   border-top: 1px solid var(--line);
 }
@@ -542,6 +603,8 @@ p { margin: 0; }
 .lightbox-body img { max-width: 90vw; max-height: 86vh; border-radius: 14px; }
 /* Leave room under the video for the title above and the caption below, so the caption stays on screen while playing */
 .lightbox-body video { max-width: 90vw; max-height: max(200px, calc(100vh - 230px)); border-radius: 14px; }
+/* White frame around the video while it plays */
+.lightbox-body video.is-playing { box-shadow: 0 0 0 3px #ffffff; }
 .lightbox-close {
   position: absolute;
   top: 18px;
@@ -574,10 +637,7 @@ p { margin: 0; }
 
 /* Sub-headings and body text use a typewriter face; category names and main headings keep their bold font */
 .section-desc,
-.empty,
-.tl-desc,
-.tl-company,
-.tl-period { font-family: 'Courier Prime', 'Courier New', monospace; }
+.empty { font-family: 'Courier Prime', 'Courier New', monospace; }
 
 /* Contact me button and pop-up */
 .contact-fab {
@@ -654,12 +714,12 @@ p { margin: 0; }
   place-items: center;
   border-radius: 50%;
   border: 1px solid var(--line);
-  color: var(--accent-2);
+  color: var(--text);
 }
 .contact-row-text { display: grid; gap: 2px; min-width: 0; }
-.contact-row-text strong { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent-2); font-weight: 600; }
+.contact-row-text strong { font-size: 13px; color: var(--accent-2); font-weight: 600; }
 .contact-row-text > span { color: var(--text); overflow-wrap: anywhere; }
-.contact-details { max-width: 760px; margin-top: 36px; }
+.contact-details { display: grid; gap: 12px; align-content: start; }
 .created-by { margin-top: 4px; font-size: 12px; letter-spacing: 0.08em; text-transform: none; }
 .created-by a { color: var(--accent-2); }
 .created-by[hidden] { display: none; }
@@ -675,14 +735,14 @@ p { margin: 0; }
   color: var(--text);
   font-family: 'Courier Prime', 'Courier New', monospace;
   font-weight: 700;
-  font-size: clamp(14px, 1.8vw, 20px);
+  font-size: clamp(16px, 2.1vw, 23px);
   line-height: 1.4;
 }
 /* Title on the open video uses the typewriter face and is centred */
 .lightbox-title {
   font-family: 'Courier Prime', 'Courier New', monospace;
   font-weight: 700;
-  font-size: clamp(18px, 2.4vw, 28px);
+  font-size: clamp(20px, 2.8vw, 33px);
   line-height: 1.3;
   text-align: center;
   color: var(--text);
@@ -720,11 +780,13 @@ p { margin: 0; }
   .hero-bio { margin-left: auto; margin-right: auto; }
   .scroll-cue { display: none; }
   .nav { font-size: 11px; gap: 4px 12px; }
-  .timeline::before { left: 12px; }
-  .tl-item,
-  .tl-item.right { width: 100%; margin-left: 0; padding: 0 0 40px 40px; }
-  .tl-item .tl-dot,
-  .tl-item.right .tl-dot { left: 4px; right: auto; }
+  /* Phones: one item per row, with a single vertical line down the left */
+  .timeline { padding: 0 6vw; }
+  .timeline::before { content: ''; position: absolute; left: calc(6vw + 7px); top: 8px; bottom: 0; width: 2px; background: linear-gradient(var(--accent), var(--accent-2), transparent); }
+  .tl-row { grid-template-columns: minmax(0, 1fr); padding: 0 0 40px 28px; direction: ltr; }
+  .tl-row::before, .tl-row::after { display: none; }
+  .tl-item { padding: 36px 0 0; }
+  .tl-item .tl-dot { left: -28px; margin-left: 0; }
   .rail-btn { display: none; }
 }
 @media (max-width: 560px) {
@@ -750,4 +812,278 @@ p { margin: 0; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
   .reveal { opacity: 1; transform: none; }
+}
+
+/* Info boxes: themed to the site, with Anton headings, orange and yellow accents and numbered tabs. */
+.info-box {
+  position: relative;
+  border: 1px solid #2a2a2e;
+  background: linear-gradient(160deg, #1b1b1f 0%, #121215 55%, #0d0d0f 100%);
+  transition: border-color 0.3s var(--ease), transform 0.3s var(--ease);
+}
+.info-box::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 4px;
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+}
+.info-box::after {
+  position: absolute;
+  top: 20px;
+  right: 24px;
+  font-family: Anton, Impact, sans-serif;
+  font-size: 15px;
+  letter-spacing: 0.14em;
+  color: var(--accent-2);
+  opacity: 0.85;
+}
+.info-box[data-el='skills']::after { content: '01'; }
+.info-box[data-el='contact']::after { content: '02'; }
+.info-box[data-el='more']::after { content: '03'; }
+.info-box:hover { border-color: rgba(255, 90, 31, 0.45); transform: translateY(-3px); }
+.info-box-title {
+  font-family: Anton, Impact, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  line-height: 1.05;
+  padding-right: 48px;
+}
+.info-box-title::after {
+  content: '';
+  display: block;
+  width: 44px;
+  height: 3px;
+  margin-top: 12px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+/* Skills as tags */
+.skills-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.skills-list li {
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 210, 63, 0.35);
+  background: rgba(255, 210, 63, 0.06);
+  font-size: 15px;
+  line-height: 1.2;
+}
+.skills-list li::before { display: none; }
+.skills-list li.muted { padding: 0; border: 0; background: none; }
+/* Contacts as rounded rows with a round logo */
+.info-box .contact-list { gap: 10px; }
+.contact-line {
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid #222226;
+  background: #0b0b0c;
+  transition: border-color 0.2s;
+}
+a.contact-line:hover { border-color: rgba(255, 210, 63, 0.5); }
+.contact-logo { border-radius: 50%; background: #1b1b1f; border: 1px solid #2a2a2e; }
+/* More information as a quoted block with an orange rule */
+.info-box-text {
+  color: #c9c6cf;
+  font-size: 16px;
+  padding-left: 14px;
+  border-left: 3px solid var(--accent);
+}
+
+/* Vertical timeline inside each info box: a gradient rail, a ring for every entry. */
+.timeline {
+  position: relative;
+  list-style: none;
+  margin: 0;
+  padding: 4px 0 4px 28px;
+  display: grid;
+  gap: 16px;
+}
+.timeline::before {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 10px;
+  bottom: 10px;
+  width: 2px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--accent), var(--accent-2));
+}
+.timeline > li,
+.timeline > .contact-line {
+  position: relative;
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--text);
+  min-height: 22px;
+}
+.timeline > .contact-line {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 12px;
+}
+.timeline > li::before,
+.timeline > .contact-line::before {
+  content: '';
+  position: absolute;
+  left: -28px;
+  top: 0.3em;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-sizing: border-box;
+  border: 2px solid var(--accent);
+  background: var(--bg);
+  display: block;
+}
+.timeline > li.muted::before { display: none; }
+.timeline > li:first-child::before,
+.timeline > .contact-line:first-child::before { background: var(--accent-2); border-color: var(--accent-2); }
+.timeline > .contact-line:hover .contact-value { color: var(--accent-2); }
+
+/* Timeline markers are arrows that point into each entry. Every entry is styled the same. */
+.timeline > li::before,
+.timeline > .contact-line::before {
+  content: '';
+  position: absolute;
+  left: -25px;
+  top: 0.3em;
+  width: 0;
+  height: 0;
+  border-top: 5px solid transparent;
+  border-bottom: 5px solid transparent;
+  border-left: 8px solid var(--accent);
+  border-radius: 0;
+  background: none;
+  box-sizing: border-box;
+}
+.timeline > li:first-child::before,
+.timeline > .contact-line:first-child::before { background: none; border-color: transparent transparent transparent var(--accent); border-left-color: var(--accent); }
+.timeline > li:not(.muted):hover::before,
+.timeline > .contact-line:hover::before { border-left-color: var(--accent-2); }
+.skills-list.timeline > li { font-size: 15px; line-height: 1.5; }
+.timeline > li::before,
+.timeline > .contact-line::before { border-right: 0; }
+
+/* Timeline: the vertical line, then a horizontal connector to a notched arrow bullet for each entry. */
+.timeline { padding-left: 36px; }
+.timeline > li::before,
+.timeline > .contact-line::before,
+.timeline > li:first-child::before,
+.timeline > .contact-line:first-child::before {
+  content: '';
+  position: absolute;
+  left: -12px;
+  top: calc(0.75em - 6px);
+  width: 10px;
+  height: 12px;
+  border: 0;
+  border-radius: 0;
+  box-sizing: border-box;
+  display: block;
+  background: var(--accent);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 12'%3E%3Cpath d='M0 0 L10 6 L0 12 L3 6 Z'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 12'%3E%3Cpath d='M0 0 L10 6 L0 12 L3 6 Z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.timeline > li::after,
+.timeline > .contact-line::after {
+  content: '';
+  position: absolute;
+  left: -28px;
+  top: calc(0.75em - 1px);
+  width: 16px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  display: block;
+}
+.timeline > li:hover::before,
+.timeline > .contact-line:hover::before { background: var(--accent-2); }
+.timeline > li.muted::before,
+.timeline > li.muted::after { display: none; }
+
+/* Skills & tools: bigger arrows and connector lines, sized to match the list text. */
+.skills-list.timeline { padding-left: 46px; gap: 18px; }
+.skills-list.timeline::before { left: 7px; width: 3px; }
+.skills-list.timeline > li::before,
+.skills-list.timeline > li:first-child::before {
+  left: -16px;
+  top: calc(0.75em - 9px);
+  width: 14px;
+  height: 18px;
+}
+.skills-list.timeline > li::after {
+  left: -38px;
+  top: calc(0.75em - 1.5px);
+  width: 22px;
+  height: 3px;
+}
+.skills-list.timeline > li { font-size: 16px; }
+
+/* Final sizing: every info box uses the same marker, line and spacing as More information. */
+.skills-list.timeline { padding-left: 36px; gap: 16px; }
+.skills-list.timeline::before { left: 6px; width: 2px; }
+.skills-list.timeline > li::before,
+.skills-list.timeline > li:first-child::before {
+  left: -12px;
+  top: calc(0.75em - 6px);
+  width: 10px;
+  height: 12px;
+}
+.skills-list.timeline > li::after {
+  left: -28px;
+  top: calc(0.75em - 1px);
+  width: 16px;
+  height: 2px;
+}
+.skills-list.timeline > li { font-size: 15px; }
+.info-box .timeline { gap: 16px; }
+/* One even border on every info box. */
+.info-box { border: 1px solid #34343b; border-radius: var(--radius); }
+
+/* Large arrows and connectors, the same in all three info boxes. */
+.info-box .timeline { padding-left: 46px; }
+.info-box .timeline::before { left: 6px; width: 3px; }
+.info-box .timeline > li::before,
+.info-box .timeline > .contact-line::before,
+.info-box .timeline > li:first-child::before,
+.info-box .timeline > .contact-line:first-child::before {
+  left: -20px;
+  top: calc(0.75em - 10px);
+  width: 16px;
+  height: 20px;
+}
+.info-box .timeline > li::after,
+.info-box .timeline > .contact-line::after {
+  left: -38px;
+  top: calc(0.75em - 1.5px);
+  width: 18px;
+  height: 3px;
+}
+
+/* Slightly smaller arrows and connectors, same in all three info boxes. */
+.info-box .timeline > li::before,
+.info-box .timeline > .contact-line::before,
+.info-box .timeline > li:first-child::before,
+.info-box .timeline > .contact-line:first-child::before {
+  left: -20px;
+  top: calc(0.75em - 8px);
+  width: 13px;
+  height: 16px;
+}
+.info-box .timeline > li::after,
+.info-box .timeline > .contact-line::after {
+  left: -38px;
+  top: calc(0.75em - 1.25px);
+  width: 18px;
+  height: 2.5px;
 }

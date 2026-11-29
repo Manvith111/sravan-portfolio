@@ -1,7 +1,8 @@
 import { h } from './dom.js';
+import { infoBoxElement, INFO_BOX_IDS } from './info-boxes.js';
+import { contactLogo } from './logos.js';
 import { applyHeroLayout, followViewport, normalizeLayout } from './layout.js';
 import {
-  attachTilt,
   attachReveal,
   attachRail,
   attachMotionTrack,
@@ -47,24 +48,8 @@ function applyTitleStyle(profile) {
 }
 
 // Static icon artwork (stroke-based, 24px grid). Only these fixed strings are ever parsed as markup.
-const ICON_PATHS = {
-  whatsapp: '<path d="M3 21l1.6-4.6A9 9 0 1 1 8 19.6z"/><path d="M9 10c0 2.8 2.2 5 5 5l1-1.4-2-1-.8.8c-.9-.4-2-1.5-2.4-2.4l.8-.8-1-2z"/>',
-  instagram: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="0.9"/>',
-  email: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
-  phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
-  linkedin: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 11v6M8 8v.01M12 17v-6M12 11c0-1.5 3-2 3 1v5"/>',
-  youtube: '<rect x="2" y="5" width="20" height="14" rx="4"/><path d="M10 9l5 3-5 3z"/>',
-  facebook: '<path d="M14 8h3V4h-3a4 4 0 0 0-4 4v3H7v4h3v6h4v-6h3l1-4h-4V8z"/>',
-  x: '<path d="M4 4l16 16M20 4L4 20"/>',
-  website: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/>',
-  other: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
-};
-
-function contactIcon(type) {
-  const template = document.createElement('template');
-  template.innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[type] || ICON_PATHS.other}</svg>`;
-  return template.content.firstElementChild;
-}
+// Contact logos come from logos.js
+const contactIcon = (type) => contactLogo(type);
 
 const $ = (id) => document.getElementById(id);
 const SAFE_HREF = /^(https?:|mailto:|tel:)/i;
@@ -93,17 +78,10 @@ function initials(name) {
 
 // Hero ---------------------------------------------------------------------
 
-// Older profiles may lack heroLabels, so fall back to title and tagline.
-function renderHeroLabels(profile) {
-  const labels = profile.heroLabels?.length ? profile.heroLabels : [profile.title, profile.tagline].filter(Boolean);
-  $('heroLabels').replaceChildren(...labels.map((label) => h('span', { class: 'hero-label' }, label)));
-}
-
 function renderHero(profile) {
   document.title = `${profile.name} · ${profile.title}`;
   applyTitleStyle(profile);
   $('heroName').textContent = profile.name;
-  renderHeroLabels(profile);
   $('heroPhoto').classList.toggle('is-circle', profile.photoShape === 'circle');
   $('heroBio').textContent = profile.bio || '';
   $('footerName').textContent = profile.name;
@@ -123,7 +101,7 @@ function renderHeroLayout(profile) {
   const hero = document.querySelector('.hero');
   hero.classList.add('lp-canvas');
   $('heroPhoto').classList.add('lp-frame');
-  const nodes = { name: $('heroName'), photo: $('heroPhotoWrap'), labels: $('heroLabels'), bio: $('heroBio') };
+  const nodes = { name: $('heroName'), photo: $('heroPhotoWrap'), bio: $('heroBio') };
   for (const box of normalizeLayout(profile.layout).boxes) {
     const node = h('p', { dataset: { el: box.id } }, box.text);
     hero.append(node);
@@ -160,10 +138,16 @@ function renderMedia(item) {
 }
 
 function openLightbox(item) {
-  const content =
-    item.mediaType === 'video'
-      ? h('video', { src: item.file, controls: true, autoplay: true, playsinline: true })
-      : h('img', { src: item.file, alt: item.title });
+  const isVideo = item.mediaType === 'video';
+  const content = isVideo
+    ? h('video', { src: item.file, controls: true, autoplay: true, playsinline: true })
+    : h('img', { src: item.file, alt: item.title });
+  if (isVideo) {
+    // The white frame around the video is shown only while it is playing
+    content.addEventListener('play', () => content.classList.add('is-playing'));
+    content.addEventListener('pause', () => content.classList.remove('is-playing'));
+    content.addEventListener('ended', () => content.classList.remove('is-playing'));
+  }
   $('lightboxBody').replaceChildren(
     h('h2', { class: 'lightbox-title' }, item.title),
     content,
@@ -345,6 +329,10 @@ function renderCard(item, extraClass) {
   if (isVideo) {
     card.addEventListener('pointerenter', () => media.play().catch(() => {}));
     card.addEventListener('pointerleave', () => media.pause());
+    // The white frame (see .card.is-playing in site.css) shows only while the video is actually playing.
+    media.addEventListener('playing', () => card.classList.add('is-playing'));
+    media.addEventListener('pause', () => card.classList.remove('is-playing'));
+    media.addEventListener('ended', () => card.classList.remove('is-playing'));
   }
   return card;
 }
@@ -405,24 +393,37 @@ function attachGridFit() {
   grids.forEach((grid) => observer.observe(grid));
 }
 
-function renderTimeline(entries) {
+// Horizontal snake: entries fill rows of `columns` items. Row 1 runs left to right, row 2 right to left, and so on.
+function renderTimeline(entries, columns = 3) {
+  const perRow = Math.max(1, Math.min(6, Number(columns) || 3));
+  const rows = [];
+  for (let start = 0; start < entries.length; start += perRow) rows.push(entries.slice(start, start + perRow));
   return h(
-    'ol',
-    { class: 'timeline' },
-    entries.map((entry, index) =>
+    'div',
+    { class: 'timeline', style: { '--cols': perRow } },
+    rows.map((rowEntries, rowIndex) =>
       h(
-        'li',
-        { class: `tl-item reveal ${index % 2 ? 'right' : 'left'}`, style: { '--i': index % 3 } },
-        h('span', { class: 'tl-dot' }),
-        h(
-          'article',
-          { class: 'tl-card', dataset: { tilt: '6' } },
-          entry.period ? h('p', { class: 'tl-period' }, entry.period) : null,
-          h('h3', {}, entry.role),
-          [entry.company, entry.location].some(Boolean)
-            ? h('p', { class: 'tl-company' }, [entry.company, entry.location].filter(Boolean).join(' · '))
-            : null,
-          entry.description ? h('p', { class: 'tl-desc' }, entry.description) : null
+        'div',
+        {
+          class: `tl-row${rowIndex % 2 ? ' is-rev' : ''}`,
+          style: { '--n': rowEntries.length },
+        },
+        rowEntries.map((entry, index) =>
+          h(
+            'article',
+            { class: 'tl-item reveal', style: { '--i': index % 3 } },
+            h('span', { class: 'tl-dot' }),
+            h(
+              'div',
+              { class: 'tl-card', dataset: { tilt: '6' } },
+              entry.period ? h('p', { class: 'tl-period' }, entry.period) : null,
+              h('h3', {}, entry.role),
+              [entry.company, entry.location].some(Boolean)
+                ? h('p', { class: 'tl-company' }, [entry.company, entry.location].filter(Boolean).join(' · '))
+                : null,
+              entry.description ? h('p', { class: 'tl-desc' }, entry.description) : null
+            )
+          )
         )
       )
     )
@@ -432,7 +433,7 @@ function renderTimeline(entries) {
 function renderSectionBody(category) {
   if (category.effect === 'timeline') {
     const entries = category.experiences || [];
-    return entries.length ? renderTimeline(entries) : emptyState('Experience entries appear here once added in the admin panel.');
+    return entries.length ? renderTimeline(entries, category.columns) : emptyState('Experience entries appear here once added in the admin panel.');
   }
   const items = category.items || [];
   if (!items.length) return emptyState('Photos and videos for this category appear here once added in the admin panel.');
@@ -500,29 +501,28 @@ function contactRows(contacts) {
   });
 }
 
+// The three boxes under the hero: skills and tools, contact details, more information.
+// With a saved page layout the three boxes are canvas elements, placed like the rest of the top of the page.
+// Without one (classic top) they sit in a row directly under the hero.
+function renderInfoBoxes(profile, contacts) {
+  const data = { skills: profile.skills || [], more: profile.moreInfo || '', contacts, links: true };
+  if (profile.layout) {
+    const hero = document.querySelector('.hero');
+    const nodes = {};
+    for (const id of INFO_BOX_IDS) {
+      nodes[id] = infoBoxElement(id, data);
+      hero.append(nodes[id]);
+    }
+    applyHeroLayout(nodes, profile.layout);
+    return;
+  }
+  const row = h('section', { class: 'info-boxes', 'aria-label': 'Skills, contact details and more information' }, ...INFO_BOX_IDS.map((id) => infoBoxElement(id, data)));
+  document.querySelector('.hero').after(row);
+}
+
 function renderContacts(contacts) {
   $('contactDetails').replaceChildren(...contactRows(contacts));
   $('contactList').replaceChildren(...contactRows(contacts));
-
-  $('footerContacts').replaceChildren(
-    ...contacts.map((contact) => {
-      const href = safeHref(contact.href);
-      const external = isWebLink(href);
-      const typeName = TYPE_NAMES[contact.type] || 'Link';
-      return h(
-        'a',
-        {
-          class: 'footer-icon',
-          href,
-          title: `${typeName}: ${contact.label}`,
-          'aria-label': `${typeName}: ${contact.label}`,
-          target: external ? '_blank' : undefined,
-          rel: external ? 'noopener' : undefined,
-        },
-        contactIcon(contact.type)
-      );
-    })
-  );
 }
 
 function setupFeedbackForm() {
@@ -611,7 +611,7 @@ function renderCreatedBy(profile) {
 // Start -------------------------------------------------------------------
 
 function activateEffects() {
-  attachTilt(document);
+  // The glossy 3D tilt is no longer used; cards keep a flat hover instead.
   attachReveal(document);
   document.querySelectorAll('.rail-wrap').forEach(attachRail);
   document.querySelectorAll('.motion-outer').forEach(attachMotionTrack);
@@ -636,6 +636,7 @@ async function init() {
     renderSections(site.categories);
     renderTestimonials(site.testimonials || []);
     renderContacts(site.contacts);
+    renderInfoBoxes(site.profile, site.contacts);
     activateEffects();
   } catch (error) {
     $('sections').replaceChildren(emptyState(`${error.message}. Please refresh the page.`));

@@ -17,6 +17,7 @@ import {
   applyHeroLayout,
   stackOrder,
 } from '/js/layout.js';
+import { infoBoxElement, INFO_BOX_IDS } from '/js/info-boxes.js';
 
 const FONT_OPTIONS = FONT_CHOICES.map((font) => [font.id, font.label]);
 const ALIGN_CHOICES = [
@@ -34,7 +35,6 @@ const MIN_WIDTH = 5;
 const SNAP_DISTANCE = 0.6;
 const NUDGE = 0.5;
 const NUDGE_FAST = 2;
-const MAX_LABELS = 5;
 // Size readout: one percent of the width is about 14.4px on a 1440px screen.
 const PX_PER_PERCENT = 14.4;
 const ARROW_STEPS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -113,6 +113,24 @@ function selectControl(text, choices, value, onChange) {
   return fieldLabel(text, h('select', { onchange: (event) => onChange(event.target.value) }, options));
 }
 
+// A typed number. The value is applied when the field is left or Enter is pressed, and kept inside the allowed range.
+function numberControl(text, value, { min, max, step }, onChange) {
+  return fieldLabel(
+    text,
+    h('input', {
+      type: 'number',
+      min: String(min),
+      max: String(max),
+      step: String(step),
+      value: String(value),
+      onchange: (event) => {
+        const next = Number(event.target.value);
+        if (Number.isFinite(next)) onChange(Math.min(max, Math.max(min, round(next))));
+      },
+    })
+  );
+}
+
 function rangeControl(text, value, { min, max, step, format }, onInput) {
   const output = h('output', {}, format(value));
   const input = h('input', {
@@ -153,20 +171,28 @@ function colourControl(text, value, fallback, onChange) {
 // admin from the server; this keeps the draft when the saved layout has not changed, so nothing is lost.
 let keptDraft = null;
 
-function createContext(profile, onSave) {
+function createContext(profile, onSave, contacts) {
   const base = JSON.stringify(profile.layout ?? null);
   const kept = keptDraft && keptDraft.base === base ? keptDraft : null;
   hasUnsaved = Boolean(kept);
   return {
     profile,
     onSave,
+    contacts: contacts || [],
     base,
     history: kept ? kept.history : emptyHistory(),
     undoButton: null,
     redoButton: null,
     state: {
       layout: kept ? kept.layout : normalizeLayout(profile.layout),
-      texts: kept ? kept.texts : { name: profile.name, labels: [...(profile.heroLabels || [])], bio: profile.bio || '' },
+      texts: kept
+        ? kept.texts
+        : {
+            name: profile.name,
+            bio: profile.bio || '',
+            skills: [...(profile.skills || [])],
+            more: profile.moreInfo || '',
+          },
       photo: profile.photo || '',
       photoShape: kept ? kept.photoShape : profile.photoShape || 'square',
       selected: 'name',
@@ -178,7 +204,7 @@ function createContext(profile, onSave) {
     guide: h('div', { class: 'le-guide', 'aria-hidden': 'true' }),
     props: h('div', { class: 'le-props' }),
     readout: h('p', { class: 'le-readout muted' }),
-    status: h('span', { class: 'le-status muted' }, kept ? 'Unsaved changes. Save layout to publish them.' : 'Showing the saved layout.'),
+    status: h('span', { class: 'le-status muted' }, kept ? 'Unsaved changes' : 'Saved'),
     frame: h('div', { class: 'le-frame' }),
     boxCount: h('span', { class: 'muted le-hint' }),
   };
@@ -198,14 +224,50 @@ function makeNode(ctx, id) {
   let node;
   if (id === 'photo') {
     node = h('div', { class: 'le-el', dataset: { el: id } }, h('div', { class: 'lp-frame' }), handle);
-  } else if (id === 'labels') {
-    node = h('div', { class: 'le-el', dataset: { el: id } }, handle);
+  } else if (INFO_BOX_IDS.includes(id)) {
+    node = infoBoxElement(id, infoData(ctx));
+    node.classList.add('le-el');
+    node.append(handle);
   } else {
     node = textNode(id, handle);
   }
   node.addEventListener('pointerdown', (event) => startGesture(ctx, id, event));
-  if (id !== 'photo' && id !== 'labels') attachInlineEditing(ctx, id, node);
+  // Keyboard users reach each element with Tab; focusing one selects it, and the arrow keys then move it.
+  node.tabIndex = 0;
+  node.setAttribute('role', 'button');
+  node.setAttribute('aria-label', ELEMENT_LABELS[id] || 'Text box');
+  node.addEventListener('focus', () => {
+    if (ctx.state.selected !== id) select(ctx, id);
+  });
+  if (!['photo', ...INFO_BOX_IDS].includes(id)) attachInlineEditing(ctx, id, node);
   return node;
+}
+
+// What the three info boxes show. Links are off here so clicking a contact does not leave the editor.
+function infoData(ctx) {
+  return { skills: ctx.state.texts.skills, more: ctx.state.texts.more, contacts: ctx.contacts, links: false };
+}
+
+// Redraws one info box from the current text, keeping its drag handle.
+function refreshInfoBox(ctx, id) {
+  const node = ctx.nodes[id];
+  const handle = node.querySelector('.le-handle');
+  const fresh = infoBoxElement(id, infoData(ctx));
+  node.replaceChildren(...fresh.childNodes, handle);
+}
+
+function setSkills(ctx, raw) {
+  checkpoint(ctx, 'skills');
+  ctx.state.texts = { ...ctx.state.texts, skills: raw.split(',').map((skill) => skill.trim()).filter(Boolean).slice(0, 12) };
+  refreshInfoBox(ctx, 'skills');
+  markDirty(ctx);
+}
+
+function setMore(ctx, value) {
+  checkpoint(ctx, 'more');
+  ctx.state.texts = { ...ctx.state.texts, more: value };
+  refreshInfoBox(ctx, 'more');
+  markDirty(ctx);
 }
 
 function textNode(id, handle) {
@@ -254,7 +316,7 @@ function markDirty(ctx) {
     photoShape: ctx.state.photoShape,
     history: ctx.history,
   };
-  ctx.status.textContent = 'Unsaved changes. Save layout to publish them.';
+  ctx.status.textContent = 'Unsaved changes';
 }
 
 // Replaces one element's settings (a fixed element or a text box). Layout is kept immutable.
@@ -346,9 +408,16 @@ function dragTo(ctx, id, mode, start, event) {
   update(ctx, id, { x: round(x), y: round(clamp(start.spec.y + dy, 0, CANVAS_HEIGHT_PERCENT)) });
 }
 
+// True when the key press comes from the canvas itself or from one of its elements (not from typing in a field).
+function fromCanvas(ctx, target) {
+  if (target === ctx.canvas) return true;
+  const id = target?.dataset?.el;
+  return Boolean(id && ctx.nodes[id] === target && !textIsEditing(ctx, id));
+}
+
 function nudge(ctx, event) {
   const step = ARROW_STEPS[event.key];
-  if (!step || event.target !== ctx.canvas || ctx.state.phone) return;
+  if (!step || !fromCanvas(ctx, event.target) || ctx.state.phone) return;
   event.preventDefault();
   const amount = event.shiftKey ? NUDGE_FAST : NUDGE;
   const id = ctx.state.selected;
@@ -384,24 +453,6 @@ function setText(ctx, id, value) {
   textOf(ctx.nodes[id]).textContent = value;
 }
 
-function setLabels(ctx, raw) {
-  checkpoint(ctx, 'labels');
-  const labels = raw
-    .split(',')
-    .map((label) => label.trim())
-    .filter(Boolean)
-    .slice(0, MAX_LABELS);
-  ctx.state.texts = { ...ctx.state.texts, labels };
-  renderLabels(ctx);
-  markDirty(ctx);
-}
-
-function renderLabels(ctx) {
-  const node = ctx.nodes.labels;
-  node.querySelectorAll('.hero-label').forEach((label) => label.remove());
-  node.prepend(...ctx.state.texts.labels.map((label) => h('span', { class: 'hero-label' }, label)));
-}
-
 function renderPhoto(ctx) {
   const frame = ctx.nodes.photo.querySelector('.lp-frame');
   const { photo, photoShape, texts } = ctx.state;
@@ -418,8 +469,8 @@ function setShape(ctx, value) {
 
 function renderAllText(ctx) {
   for (const id of INLINE_TEXT) textOf(ctx.nodes[id]).textContent = textFor(ctx, id);
+  for (const id of INFO_BOX_IDS) refreshInfoBox(ctx, id);
   for (const box of ctx.state.layout.boxes) textOf(ctx.nodes[box.id]).textContent = box.text;
-  renderLabels(ctx);
   renderPhoto(ctx);
 }
 
@@ -440,7 +491,7 @@ function addBox(ctx) {
   select(ctx, box.id);
 }
 
-// Text boxes are removed from the page. The fixed elements (name, photo, labels, bio) are hidden; "Show on page" brings them back.
+// Text boxes are removed from the page. The fixed elements (name, photo, bio and the three boxes) are hidden; "Show on page" brings them back.
 function deleteElement(ctx, id) {
   if (!isTextBoxId(id)) {
     update(ctx, id, { hidden: true }, true);
@@ -508,7 +559,7 @@ function keyboard(ctx, event) {
   } else if (modifier && (key === 'y' || (key === 'z' && event.shiftKey))) {
     event.preventDefault();
     redo(ctx);
-  } else if ((event.key === 'Delete' || event.key === 'Backspace') && event.target === ctx.canvas) {
+  } else if ((event.key === 'Delete' || event.key === 'Backspace') && fromCanvas(ctx, event.target)) {
     event.preventDefault();
     deleteElement(ctx, ctx.state.selected);
   } else {
@@ -577,23 +628,37 @@ function phoneOrderControls(ctx, id) {
   ];
 }
 
+// A titled section in the properties panel. Empty sections are left out.
+function group(title, children) {
+  const items = children.flat().filter(Boolean);
+  if (!items.length) return null;
+  return h('section', { class: 'le-group' }, h('h4', { class: 'le-group-title' }, title), ...items);
+}
+
 function renderProps(ctx) {
   const id = ctx.state.selected;
   const change = (patch, rebuild = false) => update(ctx, id, patch, rebuild);
   const title = ELEMENT_LABELS[id] || 'Text box';
+  const style = styleGroups(ctx, id, viewSpec(ctx, id), change);
+  renderElementActions(ctx);
   const parts = [
     h('h3', { class: 'le-props-title' }, ctx.state.phone ? `${title} · phone` : title),
-    ...(ctx.state.phone ? phoneOrderControls(ctx, id) : []),
-    ...contentControls(ctx, id),
-    ...styleControls(ctx, id, viewSpec(ctx, id), change),
-    h('button', { type: 'button', class: 'danger small', onclick: () => deleteElement(ctx, id) }, deleteLabel(ctx, id)),
-    h(
-      'button',
-      { type: 'button', class: 'ghost small', onclick: () => resetElement(ctx, id) },
-      ctx.state.phone ? 'Reset phone settings' : 'Reset this element'
-    ),
+    ctx.state.phone ? group('Phone order', phoneOrderControls(ctx, id)) : null,
+    group('Content', contentControls(ctx, id)),
+    ...style,
   ];
   ctx.props.replaceChildren(...parts.filter(Boolean));
+}
+
+// A text area that grows with its content, so no scroll bar appears.
+function growing(area) {
+  const grow = () => {
+    area.style.height = "auto";
+    area.style.height = `${area.scrollHeight + 2}px`;
+  };
+  area.addEventListener("input", grow);
+  requestAnimationFrame(grow);
+  return area;
 }
 
 function contentControls(ctx, id) {
@@ -604,17 +669,24 @@ function contentControls(ctx, id) {
       h('p', { class: 'muted le-hint' }, 'To change the photo, use Upload photo in the card below.'),
     ];
   }
-  if (id === 'labels') {
-    const input = h('input', { value: texts.labels.join(', '), maxlength: '200', oninput: (event) => setLabels(ctx, event.target.value) });
-    return [fieldLabel(`Labels (comma separated, up to ${MAX_LABELS})`, input)];
-  }
   if (id === 'bio') {
-    const area = h('textarea', { maxlength: '1000', oninput: (event) => setText(ctx, id, event.target.value) }, texts.bio);
+    const area = growing(h('textarea', { class: 'autogrow', maxlength: '1000', oninput: (event) => setText(ctx, id, event.target.value) }, texts.bio));
     return [fieldLabel('Bio', area)];
   }
   if (isTextBoxId(id)) {
-    const area = h('textarea', { maxlength: '500', oninput: (event) => setText(ctx, id, event.target.value) }, specOf(ctx, id).text);
+    const area = growing(h('textarea', { class: 'autogrow', maxlength: '500', oninput: (event) => setText(ctx, id, event.target.value) }, specOf(ctx, id).text));
     return [fieldLabel('Text', area)];
+  }
+  if (id === 'skills') {
+    const input = h('input', { value: texts.skills.join(', '), maxlength: '800', oninput: (event) => setSkills(ctx, event.target.value) });
+    return [fieldLabel('Skills and tools (comma separated, up to 12)', input)];
+  }
+  if (id === 'more') {
+    const area = growing(h('textarea', { class: 'autogrow', maxlength: '1000', oninput: (event) => setMore(ctx, event.target.value) }, texts.more));
+    return [fieldLabel('More information', area)];
+  }
+  if (id === 'contact') {
+    return [h('p', { class: 'muted le-hint' }, 'Shows the contacts from the Contacts tab. Change them there.')];
   }
   const input = h('input', { value: texts.name, maxlength: '60', oninput: (event) => setText(ctx, id, event.target.value) });
   return [fieldLabel('Name', input)];
@@ -624,7 +696,8 @@ function sizeLabel(value) {
   return `${value}% · about ${Math.round(value * PX_PER_PERCENT)}px`;
 }
 
-function styleControls(ctx, id, spec, change) {
+// Settings for the selected element, in three sections: Text, Colour and box, and Position and visibility.
+function styleGroups(ctx, id, spec, change) {
   const phone = ctx.state.phone;
   const width = rangeControl(
     phone ? 'Width on phone' : 'Width',
@@ -633,26 +706,36 @@ function styleControls(ctx, id, spec, change) {
     (w) => change({ w })
   );
   const visible = checkControl(phone ? 'Show on phone' : 'Show on page', !spec.hidden, (on) => change({ hidden: !on }, true));
+  // Typed positions on the desktop canvas; the same limits as dragging.
+  const typed = [
+    numberControl('X (% from left)', spec.x, { min: 0, max: round(100 - spec.w), step: 0.5 }, (x) => change({ x })),
+    numberControl('Y (% from top)', spec.y, { min: 0, max: CANVAS_HEIGHT_PERCENT, step: 0.5 }, (y) => change({ y })),
+    numberControl('Width (%)', spec.w, { min: MIN_WIDTH, max: round(100 - spec.x), step: 0.5 }, (w) => change({ w })),
+  ];
   // On phones, text is always full width, so only the photo keeps a width setting.
-  const placement = phone && id !== 'photo' ? [visible] : [width, visible];
-  if (id === 'photo') return placement;
+  const placement = phone ? (id !== 'photo' ? [visible] : [width, visible]) : [...typed, visible];
+  if (id === 'photo') return [group('Position and visibility', placement)];
   const boxed = spec.background !== '';
   return [
-    selectControl('Font', FONT_OPTIONS, spec.font, (font) => change({ font })),
-    rangeControl('Size', spec.size, { min: 0.8, max: 40, step: 0.1, format: sizeLabel }, (size) => change({ size })),
-    h(
-      'div',
-      { class: 'le-flags' },
-      checkControl('Bold', spec.bold, (on) => change({ bold: on })),
-      checkControl('Italic', spec.italic, (on) => change({ italic: on })),
-      checkControl('Capitals', spec.upper, (on) => change({ upper: on }))
-    ),
-    selectControl('Align', ALIGN_CHOICES, spec.align, (align) => change({ align })),
-    colourControl('Text colour', spec.color, DEFAULT_COLOURS[isTextBoxId(id) ? 'box' : id], (color, rebuild) => change({ color }, rebuild)),
-    checkControl('Background box', boxed, (on) => change({ background: on ? BOX_START_COLOUR : '' }, true)),
-    boxed ? colourControl('Box colour', spec.background, BOX_START_COLOUR, (background) => change({ background })) : null,
-    rangeControl('Corner radius', spec.radius, { min: 0, max: 60, step: 1, format: (value) => `${value}px` }, (radius) => change({ radius })),
-    ...placement,
+    group('Text', [
+      selectControl('Font', FONT_OPTIONS, spec.font, (font) => change({ font })),
+      rangeControl('Size', spec.size, { min: 0.8, max: 40, step: 0.1, format: sizeLabel }, (size) => change({ size })),
+      h(
+        'div',
+        { class: 'le-flags' },
+        checkControl('Bold', spec.bold, (on) => change({ bold: on })),
+        checkControl('Italic', spec.italic, (on) => change({ italic: on })),
+        checkControl('Capitals', spec.upper, (on) => change({ upper: on }))
+      ),
+      selectControl('Align', ALIGN_CHOICES, spec.align, (align) => change({ align })),
+    ]),
+    group('Colour and box', [
+      colourControl('Text colour', spec.color, DEFAULT_COLOURS[isTextBoxId(id) ? 'box' : id], (color, rebuild) => change({ color }, rebuild)),
+      checkControl('Background box', boxed, (on) => change({ background: on ? BOX_START_COLOUR : '' }, true)),
+      boxed ? colourControl('Box colour', spec.background, BOX_START_COLOUR, (background) => change({ background })) : null,
+      rangeControl('Corner radius', spec.radius, { min: 0, max: 60, step: 1, format: (value) => `${value}px` }, (radius) => change({ radius })),
+    ]),
+    group('Position and visibility', placement),
   ];
 }
 
@@ -666,7 +749,8 @@ function saveBody(ctx, layout) {
     title: profile.title ?? '',
     tagline: profile.tagline ?? '',
     bio: state.texts.bio,
-    heroLabels: state.texts.labels.join(', '),
+    skills: state.texts.skills.join(', '),
+    moreInfo: state.texts.more,
     photoShape: state.photoShape,
     createdByName: profile.createdByName ?? '',
     createdByUrl: profile.createdByUrl ?? '',
@@ -710,28 +794,51 @@ function viewToggle(ctx) {
   return h('div', { class: 'le-segment' }, desktop, phone);
 }
 
+// Toolbar: the desktop/phone view switch and the two layout resets. Save sits top right in the card header.
+// Undo and redo stay available with Ctrl+Z and Ctrl+Y.
+// Toolbar, left to right: Desktop / Phone preview, undo and redo, add a text box, the selected element's
+// delete and reset, then reset the whole layout. Save sits top right in the card header.
 function toolbar(ctx) {
   ctx.undoButton = h('button', { type: 'button', title: 'Undo (Ctrl+Z)', onclick: () => undo(ctx) }, 'Undo');
   ctx.redoButton = h('button', { type: 'button', title: 'Redo (Ctrl+Y)', onclick: () => redo(ctx) }, 'Redo');
   updateHistoryButtons(ctx);
+  ctx.elementActions = h('span', { class: 'le-element-actions' });
+  renderElementActions(ctx);
   return h(
     'div',
     { class: 'le-toolbar' },
     viewToggle(ctx),
-    h('button', { type: 'button', class: 'primary', onclick: () => saveLayout(ctx, ctx.state.layout) }, 'Save layout'),
     ctx.undoButton,
     ctx.redoButton,
     h('button', { type: 'button', onclick: () => addBox(ctx) }, 'Add text box'),
-    h('button', { type: 'button', onclick: () => resetLayout(ctx) }, 'Reset to default'),
-    h('button', { type: 'button', class: 'ghost', onclick: () => turnOffCanvas(ctx) }, 'Use classic top'),
-    ctx.status
+    ctx.elementActions,
+    h('button', { type: 'button', onclick: () => resetLayout(ctx) }, 'Reset to default')
+  );
+}
+
+// Delete and reset follow the selected element, so they are redrawn whenever the selection changes.
+function renderElementActions(ctx) {
+  if (!ctx.elementActions) return;
+  const id = ctx.state.selected;
+  ctx.elementActions.replaceChildren(
+    h('button', { type: 'button', class: 'danger small', onclick: () => deleteElement(ctx, id) }, deleteLabel(ctx, id)),
+    h('button', { type: 'button', class: 'ghost small', onclick: () => resetElement(ctx, id) }, ctx.state.phone ? 'Reset phone settings' : 'Reset this element')
+  );
+}
+
+function saveButtonRow(ctx) {
+  return h(
+    'div',
+    { class: 'le-head-actions' },
+    ctx.status,
+    h('button', { type: 'button', class: 'primary', onclick: () => saveLayout(ctx, ctx.state.layout) }, 'Save layout')
   );
 }
 
 // Entry point -----------------------------------------------------------------
 
-export function layoutEditorCard({ profile, onSave }) {
-  const ctx = createContext(profile, onSave);
+export function layoutEditorCard({ profile, contacts, onSave }) {
+  const ctx = createContext(profile, onSave, contacts);
   for (const id of FIXED_ELEMENTS) ctx.nodes[id] = makeNode(ctx, id);
   for (const box of ctx.state.layout.boxes) ctx.nodes[box.id] = makeNode(ctx, box.id);
   ctx.canvas.append(ctx.guide, ...Object.values(ctx.nodes));
@@ -742,17 +849,12 @@ export function layoutEditorCard({ profile, onSave }) {
   return h(
     'section',
     { class: 'card le-card' },
-    h('h2', {}, 'Page layout canvas'),
-    h(
-      'p',
-      { class: 'muted' },
-      'Arrange the top of your page here. Save, and the visitor page changes to match. On phones the elements stack automatically, in the same top-to-bottom order.'
-    ),
+    h('div', { class: 'le-head' }, h('h2', {}, 'Page layout canvas'), saveButtonRow(ctx)),
     toolbar(ctx),
     h(
       'div',
       { class: 'le-hint-row' },
-      h('p', { class: 'muted le-hint' }, 'Desktop: drag an element to move it. Drag the purple corner to change its width. Phone preview: change how each element looks on phones and reorder them; the desktop layout is not affected. Double-click text to edit it. Arrow keys nudge the selected element (hold Shift for bigger steps).'),
+      h('p', { class: 'muted le-hint' }, 'Drag to move. Corner to resize. Double-click text to edit.'),
       ctx.boxCount
     ),
     h('div', { class: 'le-body' }, h('div', { class: 'le-stage' }, ctx.frame, ctx.readout), ctx.props)

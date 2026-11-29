@@ -95,12 +95,12 @@ function validateContact(input) {
   };
 }
 
-// Videos per row in grid view. Missing values fall back to the default; anything else must be a whole number in range.
+// Items per row in grid view and the timeline. Missing values fall back to the default; anything else must be a whole number in range.
 function parseColumns(value) {
   if (value === undefined || value === null || value === '') return DEFAULT_COLUMNS;
   const columns = Number(value);
   if (!Number.isInteger(columns) || columns < MIN_COLUMNS || columns > MAX_COLUMNS) {
-    throw httpError(400, `Videos per row must be a whole number from ${MIN_COLUMNS} to ${MAX_COLUMNS}`);
+    throw httpError(400, `Items per row must be a whole number from ${MIN_COLUMNS} to ${MAX_COLUMNS}`);
   }
   return columns;
 }
@@ -198,7 +198,8 @@ function validateCategory(input, { kind, effect, name, description, columns }) {
 
 // Canvas layout for the top of the visitor page (name, photo, labels, bio). Positions and sizes are percentages
 // of the canvas width, so the layout scales with the screen. Must match DEFAULT_HERO_LAYOUT in public/js/layout.js.
-const HERO_ELEMENT_IDS = ['name', 'photo', 'labels', 'bio'];
+// skills, contact and more are the three boxes (skills and tools, contact details, more information).
+const HERO_ELEMENT_IDS = ['name', 'photo', 'bio', 'skills', 'contact', 'more'];
 const DEFAULT_HERO_ELEMENT = {
   font: DEFAULT_TITLE_FONT,
   size: 2,
@@ -215,8 +216,10 @@ const DEFAULT_TEXT_BOX = { ...DEFAULT_HERO_ELEMENT, font: 'inter', size: 2.4, x:
 const DEFAULT_HERO_LAYOUT = {
   name: { ...DEFAULT_HERO_ELEMENT, x: 0, y: 8, w: 100, size: 29, upper: true },
   photo: { ...DEFAULT_HERO_ELEMENT, x: 38, y: 24, w: 24 },
-  labels: { ...DEFAULT_HERO_ELEMENT, x: 8, y: 50, w: 84, font: 'inter', size: 1.6, bold: true, upper: true },
   bio: { ...DEFAULT_HERO_ELEMENT, x: 6, y: 30, w: 28, font: 'inter', size: 1.1, align: 'left' },
+  skills: { ...DEFAULT_HERO_ELEMENT, x: 33, y: 26, w: 21.5, font: 'inter', size: 1.4, align: 'left' },
+  contact: { ...DEFAULT_HERO_ELEMENT, x: 56, y: 26, w: 22, font: 'inter', size: 1.4, align: 'left' },
+  more: { ...DEFAULT_HERO_ELEMENT, x: 79, y: 26, w: 20, font: 'inter', size: 1.4, align: 'left' },
 };
 
 // Numbers outside the range are pulled back in; missing or unreadable values take the default.

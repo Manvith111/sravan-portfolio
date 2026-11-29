@@ -79,7 +79,7 @@
   width: 100%;
   aspect-ratio: 1;
   overflow: hidden;
-  background: #ff6a00;
+  background: #1c1c20;
   box-shadow: none;
 }
 .lp-canvas .lp-frame.is-circle { border-radius: 50%; }
@@ -138,3 +138,17 @@
   border-radius: var(--lp-m-radius);
 }
 .lp-canvas.lp-stacked > .lp-labels { justify-content: var(--lp-m-justify); }
+
+/* The three info boxes get a frame and inner padding only. Background, box colour and corner radius
+   still come from the element's settings, so the admin's Background box and Corner radius controls work. */
+.lp-canvas > .info-box.lp-text,
+.lp-canvas.lp-stacked > .info-box.lp-text {
+  padding: 16px 18px;
+  border: 2px solid var(--line);
+}
+.lp-canvas .info-box .info-box-title { font-size: 1.1em; margin-bottom: 8px; }
+/* Ten skills fit inside a box about a fifth of the page high */
+.lp-canvas .info-box .info-box-text { font-size: 0.7em; }
+.lp-canvas .info-box .contact-row { padding: 4px 8px; gap: 2px; }
+.lp-canvas .info-box .contact-row strong { font-size: 0.6em; }
+.lp-canvas .info-box .contact-row span { font-size: 0.7em; }

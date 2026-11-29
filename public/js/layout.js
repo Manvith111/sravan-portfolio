@@ -6,8 +6,16 @@
 // using the phone settings (spec.phone) where the admin set them, and the desktop settings everywhere else.
 // Keep the defaults and font list in step with the server copy in src/validation.js.
 
-export const FIXED_ELEMENTS = ['name', 'photo', 'labels', 'bio'];
-export const ELEMENT_LABELS = { name: 'Name', photo: 'Photo', labels: 'Labels', bio: 'Bio' };
+// skills, contact and more are the three boxes (skills and tools, contact details, more information).
+export const FIXED_ELEMENTS = ['name', 'photo', 'bio', 'skills', 'contact', 'more'];
+export const ELEMENT_LABELS = {
+  name: 'Name',
+  photo: 'Photo',
+  bio: 'Bio',
+  skills: 'Skills & tools box',
+  contact: 'Contact details box',
+  more: 'More information box',
+};
 export const CANVAS_HEIGHT_PERCENT = (100 * 9) / 16;
 export const STACK_QUERY = '(max-width: 760px)';
 export const MAX_TEXT_BOXES = 12;
@@ -29,7 +37,15 @@ const FONT_STACKS = Object.fromEntries(FONT_CHOICES.map((font) => [font.id, font
 const TEXT_ALIGN = { left: 'left', centre: 'center', right: 'right' };
 const FLEX_ALIGN = { left: 'flex-start', centre: 'center', right: 'flex-end' };
 // Used when a colour is set to automatic (empty).
-export const DEFAULT_COLOURS = { name: '#ffffff', labels: '#f4f1ea', bio: '#9d9ba3', box: '#ffffff' };
+export const DEFAULT_COLOURS = {
+  name: '#ffffff',
+  labels: '#f4f1ea',
+  bio: '#9d9ba3',
+  box: '#ffffff',
+  skills: '#f4f1ea',
+  contact: '#f4f1ea',
+  more: '#f4f1ea',
+};
 // Stacking order for elements the admin has not placed on phones yet: after the ones that have a phone order.
 const UNORDERED_BASE = 1000;
 
@@ -49,8 +65,10 @@ const DEFAULT_ELEMENT = {
 export const DEFAULT_HERO_LAYOUT = {
   name: { ...DEFAULT_ELEMENT, x: 0, y: 8, w: 100, size: 29, upper: true },
   photo: { ...DEFAULT_ELEMENT, x: 38, y: 24, w: 24 },
-  labels: { ...DEFAULT_ELEMENT, x: 8, y: 50, w: 84, font: 'inter', size: 1.6, bold: true, upper: true },
   bio: { ...DEFAULT_ELEMENT, x: 6, y: 30, w: 28, font: 'inter', size: 1.1, align: 'left' },
+  skills: { ...DEFAULT_ELEMENT, x: 33, y: 26, w: 21.5, font: 'inter', size: 1.4, align: 'left' },
+  contact: { ...DEFAULT_ELEMENT, x: 56, y: 26, w: 22, font: 'inter', size: 1.4, align: 'left' },
+  more: { ...DEFAULT_ELEMENT, x: 79, y: 26, w: 20, font: 'inter', size: 1.4, align: 'left' },
 };
 
 export const DEFAULT_TEXT_BOX = { ...DEFAULT_ELEMENT, font: 'inter', size: 2.4, x: 30, y: 40, w: 40, align: 'centre' };

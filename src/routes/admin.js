@@ -41,6 +41,12 @@ function parseHeroLabels(value) {
   return parts.map((label) => cleanText(String(label), 40)).filter(Boolean).slice(0, 5);
 }
 
+// Skills and tools: comma-separated, up to twelve entries.
+function parseSkills(value) {
+  const parts = Array.isArray(value) ? value : String(value ?? '').split(',');
+  return parts.map((skill) => cleanText(String(skill), 60)).filter(Boolean).slice(0, 12);
+}
+
 // Empty is allowed; anything else must be a real http(s) link.
 function parseOptionalUrl(value) {
   const url = cleanText(value, 300);
@@ -110,6 +116,8 @@ function createAdminRouter({ store, storage, upload }) {
         tagline: cleanText(body.tagline, 120),
         bio: cleanText(body.bio, 1000),
         heroLabels: body.heroLabels === undefined ? current.profile.heroLabels : parseHeroLabels(body.heroLabels),
+        skills: body.skills === undefined ? current.profile.skills ?? [] : parseSkills(body.skills),
+        moreInfo: body.moreInfo === undefined ? current.profile.moreInfo || '' : cleanText(body.moreInfo, 1000),
         photoShape: body.photoShape === undefined ? current.profile.photoShape : parsePhotoShape(body.photoShape),
         titleFont: body.titleFont === undefined ? current.profile.titleFont : parseTitleFont(body.titleFont),
         titleSize: body.titleSize === undefined ? current.profile.titleSize : parseTitleSize(body.titleSize),

@@ -1,16 +1,23 @@
 /* Page layout canvas in the admin panel (see layout-editor.js). The canvas itself uses css/layout.css. */
 
 .le-card { gap: 14px; }
+.le-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.le-head h2 { margin: 0; }
+.le-head-actions { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+.le-head-actions .le-status { margin-left: 0; }
 .le-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .le-status { margin-left: auto; font-size: 12px; }
 .le-hint { font-size: 12px; margin: 0; }
 .le-hint-row { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; align-items: baseline; }
-.le-segment { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+.le-segment { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; background: var(--card); }
 .le-segment button { border: 0; border-radius: 0; background: transparent; }
-.le-segment button[aria-pressed='true'] { background: var(--panel-2); color: var(--text); }
+.le-segment button[aria-pressed='true'] { background: var(--accent); color: #fff; }
 
-.le-body { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
-.le-stage { display: grid; gap: 10px; min-width: 0; }
+/* Canvas on the left, properties on the right. Both use the whole row. */
+/* The layout stays fixed in the window: only the properties panel on the right scrolls. */
+.le-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 400px); gap: 20px; align-items: start; height: calc(100vh - 230px); min-height: 560px; }
+.le-stage { display: grid; gap: 10px; min-width: 0; align-content: start; overflow: auto; height: 100%; }
+.le-props { height: 100%; overflow-y: auto; align-content: start; }
 .le-frame { width: 100%; margin: 0 auto; }
 .le-frame.is-phone { width: 390px; max-width: 100%; }
 
@@ -72,22 +79,31 @@
   display: grid;
   gap: 12px;
   align-content: start;
-  padding: 14px;
+  padding: 16px;
   border: 1px solid var(--line);
-  border-radius: 12px;
-  background: #0c0c0e;
+  border-radius: var(--radius);
+  background: var(--card);
 }
-.le-props-title { margin: 0; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: #ffd23f; }
-.le-check { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer; }
-.le-check input { width: 16px; height: 16px; accent-color: #6955ff; }
+.le-props-title { margin: 0; font-size: 15px; font-weight: 600; color: var(--text); }
+/* Settings are grouped under headings so each kind of setting is easy to find. */
+.le-group { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+.le-group-title { margin: 0; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.le-check { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 12px; font-weight: 500; cursor: pointer; }
+.le-check input { width: 16px; height: 16px; accent-color: var(--accent); }
 .le-flags { display: flex; flex-wrap: wrap; gap: 14px; }
 .le-colour { display: grid; gap: 6px; }
-.le-caption { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; }
+.le-caption { color: var(--muted); font-size: 12px; font-weight: 500; }
 .le-colour-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .le-colour-row input[type='color'] { width: 56px; height: 36px; padding: 2px; }
 .le-range output { color: var(--muted); font-size: 12px; margin-left: 6px; text-transform: none; }
 .le-readout { font-size: 12px; margin: 0; }
 
 @media (max-width: 900px) {
-  .le-body { grid-template-columns: 1fr; }
+  .le-body { grid-template-columns: 1fr; height: auto; min-height: 0; }
+  .le-stage { overflow: visible; height: auto; }
+  .le-props { height: auto; overflow: visible; }
 }
+
+/* Toolbar: view switch, undo/redo, add, the selected element's actions, then reset. */
+.le-toolbar { justify-content: flex-start; }
+.le-element-actions { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; }

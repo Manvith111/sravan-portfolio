@@ -1,18 +1,59 @@
 import { h } from '/js/dom.js';
 import { layoutEditorCard, hasUnsavedLayout } from '/admin/layout-editor.js';
+import { enhanceSelects } from '/admin/dropdown.js';
 
 const app = document.getElementById('app');
 const state = { site: null, tab: 'profile', mediaCategoryId: null, experienceCategoryId: null, directUploads: false };
 
+// Sidebar order and icons follow the reference design.
 const TABS = [
-  ['profile', 'Profile & photo'],
-  ['contacts', 'Contacts'],
-  ['categories', 'Categories'],
-  ['media', 'Photos & videos'],
-  ['experience', 'Experience'],
-  ['fonts', 'Fonts'],
-  ['messages', 'Feedback'],
+  ['profile', 'Profile & photo', 'user-circle'],
+  ['layout', 'Page layout', 'layout-grid'],
+  ['media', 'Photos & videos', 'gallery'],
+  ['categories', 'Categories', 'folder'],
+  ['experience', 'Experience', 'briefcase'],
+  ['contacts', 'Contacts', 'id-card'],
+  ['messages', 'Feedback', 'message'],
+  ['fonts', 'Fonts', 'type'],
 ];
+
+// Page heading shown above each section: optional eyebrow line, title and one-sentence description.
+const PAGE_META = {
+  profile: { eyebrow: 'Configuration / Hero & Identity', title: 'Profile & photo', desc: 'Configure visitor-facing header text, primary portrait framing, and video typography defaults.' },
+  layout: { title: 'Page layout' },
+  media: { title: 'Photos & videos' },
+  categories: { title: 'Categories', desc: 'Manage portfolio sections, scroll interaction patterns, and timeline column structure.' },
+  experience: { title: 'Experience', desc: 'Manage work history and chronological career milestones displayed on your public profile timeline.' },
+  contacts: { eyebrow: 'Public display layer', title: 'Contacts', desc: 'Links and handles shown in the visitor Contact Details box.' },
+  messages: { title: 'Feedback', desc: 'Read messages visitors sent. Choose which appear on the visitor page. Delete the rest. Emails are never shown on the site.' },
+  fonts: { title: 'Fonts used on the site', desc: 'Video title boxes can use any of the title fonts below. Pick one per photo or video in Photos & videos, or set the default in Profile & photo.' },
+};
+
+// Line icons (Lucide-style). Static strings only, so they are safe to insert as markup.
+const ICONS = {
+  'user-circle': '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="10" r="3"/><path d="M7 20.66V19a4 4 0 0 1 4-4h2a4 4 0 0 1 4 4v1.66"/>',
+  'layout-grid': '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>',
+  gallery: '<rect x="2" y="6" width="15" height="14" rx="2"/><path d="M6 3h15a1 1 0 0 1 1 1v13"/><path d="m2 16 4-4 4 4 3-3 4 4"/><circle cx="7" cy="10" r="1.5"/>',
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  briefcase: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/>',
+  'id-card': '<rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M5.5 16a3.5 3.5 0 0 1 7 0"/><path d="M15 10h4M15 14h4"/>',
+  message: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="m9 10 2 2 4-4"/>',
+  type: '<path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/>',
+  'external-link': '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  'log-out': '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',
+  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+};
+
+function icon(name) {
+  const span = document.createElement('span');
+  span.className = 'ico';
+  span.setAttribute('aria-hidden', 'true');
+  span.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[name] || ''}</svg>`;
+  return span;
+}
 
 const EFFECTS = {
   media: [
@@ -187,6 +228,65 @@ function field(label, name, value = '', options = {}) {
   return h('label', { class: 'field' }, h('span', {}, label), control);
 }
 
+// A text area that grows with its content, so every line shows without a scroll bar.
+function autoField(label, name, value = '', max = 1000) {
+  const area = h('textarea', { name, class: 'autogrow', maxlength: max }, value);
+  const grow = () => {
+    area.style.height = 'auto';
+    area.style.height = `${area.scrollHeight + 2}px`;
+  };
+  area.addEventListener('input', grow);
+  requestAnimationFrame(grow);
+  return h('label', { class: 'field' }, h('span', {}, label), area);
+}
+
+// Skills as chips: each skill is its own box. Type a skill and press Enter or comma to add it; × removes it.
+// A hidden field carries the comma-separated value, so the form saves it like before.
+function skillsField(skills, max = 12) {
+  const list = [...skills].slice(0, max);
+  const hidden = h('input', { type: 'hidden', name: 'skills' });
+  const chips = h('div', { class: 'chips' });
+  const typing = h('input', { type: 'text', class: 'chip-input', placeholder: 'Type a skill, then press Enter', maxlength: 60 });
+  const sync = () => {
+    hidden.value = list.join(', ');
+    chips.replaceChildren(
+      ...list.map((skill, index) =>
+        h(
+          'span',
+          { class: 'chip' },
+          skill,
+          h('button', { type: 'button', class: 'chip-x', 'aria-label': `Remove ${skill}`, onclick: () => { list.splice(index, 1); sync(); } }, '×')
+        )
+      )
+    );
+    typing.placeholder = list.length >= max ? `Up to ${max} skills` : 'Type a skill, then press Enter';
+  };
+  const add = () => {
+    const parts = typing.value.split(',').map((part) => part.trim()).filter(Boolean);
+    for (const part of parts) if (list.length < max && !list.includes(part)) list.push(part);
+    typing.value = '';
+    sync();
+  };
+  typing.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ',') {
+      event.preventDefault();
+      add();
+    } else if (event.key === 'Backspace' && !typing.value && list.length) {
+      list.pop();
+      sync();
+    }
+  });
+  typing.addEventListener('blur', add);
+  sync();
+  return h(
+    'div',
+    { class: 'field-block' },
+    h('span', { class: 'field-label' }, `Skills and tools you learned (comma separated, up to ${max})`),
+    h('div', { class: 'chip-box', onclick: () => typing.focus() }, chips, typing),
+    hidden
+  );
+}
+
 function select(name, options, selected) {
   return h(
     'select',
@@ -273,44 +373,71 @@ function loginView(message = '') {
 }
 
 function renderShell() {
-  const tabs = h(
+  const active = TABS.find(([id]) => id === state.tab) || TABS[0];
+  const meta = PAGE_META[state.tab] || { title: active[1] };
+  const nav = h(
     'nav',
-    { class: 'tabs' },
-    TABS.map(([id, label]) =>
+    { class: 'side-nav', 'aria-label': 'Admin sections' },
+    TABS.map(([id, label, iconName]) =>
       h(
         'button',
         {
           type: 'button',
-          class: `tab${state.tab === id ? ' active' : ''}`,
+          class: `side-item${state.tab === id ? ' active' : ''}`,
           onclick: () => {
             if (hasUnsavedLayout() && !confirm('The page layout has changes that are not saved. Leave this tab without saving?')) return;
             state.tab = id;
             renderShell();
           },
         },
-        label
+        icon(iconName),
+        h('span', {}, label)
       )
     )
   );
   app.replaceChildren(
     h(
-      'header',
-      { class: 'admin-top' },
-      h('div', { class: 'brand' }, `${state.site.profile.name} · Admin`),
+      'div',
+      { class: 'admin-shell' },
+      h(
+        'aside',
+        { class: 'side' },
+        h('div', { class: 'side-brand' }, h('span', { class: 'side-logo', 'aria-hidden': 'true' }, icon('grid')), h('span', { class: 'side-name' }, 'SRAVAN')),
+        nav,
+        h(
+          'div',
+          { class: 'side-foot' },
+          h('a', { class: 'side-link', href: '/', target: '_blank', rel: 'noopener' }, h('span', {}, 'View site'), icon('external-link')),
+          h('button', { type: 'button', class: 'side-link side-signout', onclick: signOut }, icon('log-out'), h('span', {}, 'Sign out'))
+        )
+      ),
       h(
         'div',
-        { class: 'top-actions' },
-        h('a', { href: '/', target: '_blank', rel: 'noopener' }, 'View site'),
-        h('button', { type: 'button', class: 'ghost', onclick: signOut }, 'Sign out')
+        { class: 'admin-main' },
+        h(
+          'div',
+          { class: 'page-head' },
+          h(
+            'div',
+            { class: 'page-head-text' },
+            meta.eyebrow ? h('p', { class: 'eyebrow' }, meta.eyebrow) : null,
+            h('h1', { class: 'page-title' }, meta.title),
+            meta.desc ? h('p', { class: 'page-desc' }, meta.desc) : null
+          ),
+          state.tab === 'profile'
+            ? h('a', { class: 'btn-outline page-action', href: '/', target: '_blank', rel: 'noopener' }, icon('eye'), h('span', {}, 'Preview site'))
+            : null
+        ),
+        h('main', { class: 'panel' }, renderTab())
       )
-    ),
-    tabs,
-    h('main', { class: 'panel' }, renderTab())
+    )
   );
 }
 
 function renderTab() {
   switch (state.tab) {
+    case 'layout':
+      return layoutTab();
     case 'contacts':
       return contactsTab();
     case 'categories':
@@ -354,7 +481,8 @@ function profileTab() {
                 title: data.get('title'),
                 tagline: data.get('tagline'),
                 bio: data.get('bio'),
-                heroLabels: data.get('heroLabels'),
+                skills: data.get('skills'),
+                moreInfo: data.get('moreInfo'),
                 photoShape: data.get('photoShape'),
                 titleFont: data.get('titleFont'),
                 titleSize: data.get('titleSize'),
@@ -368,15 +496,20 @@ function profileTab() {
     },
     h('h2', {}, 'Profile'),
     h('div', { class: 'grid-3' }, field('Name', 'name', profile.name, { required: true, max: 60 }), field('Title', 'title', profile.title, { max: 80 }), field('Tagline', 'tagline', profile.tagline, { max: 120 })),
-    field('Hero labels (comma separated, up to 5)', 'heroLabels', (profile.heroLabels || []).join(', '), { max: 200 }),
-    h('label', { class: 'field' }, h('span', {}, 'Centre photo shape'), select('photoShape', [['square', 'Square'], ['circle', 'Circle']], profile.photoShape || 'square')),
     h(
       'div',
       { class: 'grid-2' },
+      skillsField(profile.skills || []),
+      autoField('More information (shown in the third box)', 'moreInfo', profile.moreInfo || '', 1000)
+    ),
+    h(
+      'div',
+      { class: 'grid-3' },
+      h('label', { class: 'field' }, h('span', {}, 'Centre photo shape'), select('photoShape', [['square', 'Square'], ['circle', 'Circle']], profile.photoShape || 'square')),
       h('label', { class: 'field' }, h('span', {}, 'Video title font'), select('titleFont', TITLE_FONTS, profile.titleFont || 'anton')),
       h('label', { class: 'field' }, h('span', {}, 'Video title size'), select('titleSize', TITLE_SIZES, profile.titleSize || 'medium'))
     ),
-    field('Short bio', 'bio', profile.bio, { multiline: true, max: 1000 }),
+    autoField('Short bio', 'bio', profile.bio, 1000),
     h(
       'div',
       { class: 'grid-2' },
@@ -398,18 +531,25 @@ function profileTab() {
         return saveWith(() => savePhoto(file), 'Photo updated');
       },
     },
-    h('h2', {}, 'Photo in the middle of the page'),
-    profile.photo ? h('img', { class: 'photo-preview', src: profile.photo, alt: 'Current photo' }) : emptyText('No photo yet.'),
+    h('h2', {}, 'Centre photo'),
+    profile.photo ? h('img', { class: 'photo-preview', src: profile.photo, alt: 'Current photo' }) : h('div', { class: 'photo-empty muted' }, 'No photo yet'),
     photoInput,
     h('div', { class: 'row-actions' }, h('button', { class: 'primary', type: 'submit' }, 'Upload photo'))
   );
 
+  // Text on the left, the photo on the right.
+  return h('div', { class: 'profile-grid' }, photoForm, details);
+}
+
+// Page layout: its own page, so the canvas has the full width of the working area.
+function layoutTab() {
+  const profile = state.site.profile;
   const layoutCard = layoutEditorCard({
     profile,
+    contacts: state.site.contacts,
     onSave: (body) => saveWith(() => api('/profile', { method: 'PUT', body }), 'Page layout saved'),
   });
-
-  return h('div', { class: 'panel-stack' }, details, photoForm, layoutCard);
+  return h('div', { class: 'panel-stack' }, layoutCard);
 }
 
 async function savePhoto(file) {
@@ -519,7 +659,7 @@ function columnsField(columns) {
   return h(
     'label',
     { class: 'field' },
-    h('span', {}, 'Most videos per row (grid view; the screen size sets the real number)'),
+    h('span', {}, 'Items per row (grid view and timeline; phones always show one per row for the timeline)'),
     select('columns', COLUMN_CHOICES, String(columns))
   );
 }
@@ -1019,11 +1159,9 @@ function uploadForm(category) {
       h('label', { class: 'field' }, h('span', {}, 'Poster image for a video (optional)'), posterInput)
     ),
     titleBoxPanel(),
-    h('p', { class: 'muted preview-caption' }, 'How this card will look on the site:'),
-    preview.element,
     frame.element,
     h('div', { class: 'progress-wrap', hidden: true }, h('div', { class: 'progress-bar' })),
-    h('div', { class: 'row-actions' }, h('button', { type: 'submit', class: 'primary' }, 'Upload'))
+    h('div', { class: 'row-actions upload-actions' }, h('button', { type: 'submit', class: 'primary' }, 'Upload'))
   );
 
   // Works out what the preview shows: the chosen poster, else the captured frame, else the video itself.
@@ -1275,7 +1413,7 @@ function messagesTab() {
   if (!messages.length) return emptyText('No feedback yet.');
   return h(
     'section',
-    { class: 'list' },
+    { class: 'list inbox' },
     messages.map((message) =>
       h(
         'article',
@@ -1311,4 +1449,5 @@ async function start() {
   }
 }
 
+enhanceSelects();
 start();

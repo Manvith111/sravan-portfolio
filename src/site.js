@@ -11,7 +11,8 @@ function withTitleBox(item) {
 // Shape returned to visitors and to the admin panel. Password hashes and the JWT secret never leave the server.
 // Profiles saved before hero labels and photo shape existed get these defaults.
 const PROFILE_DEFAULTS = {
-  heroLabels: ['Video Editor', 'Motion Graphic Designer', 'AI Video Generator'],
+  skills: ['DaVinci Resolve', 'Storytelling', 'Shortform video editing', 'Longform video editing', 'SFX / sound design', 'Grading'],
+  moreInfo: 'Video editor\nMotion graphic designer\nAI video generator\n2 years of experience',
   photoShape: 'square',
   titleFont: DEFAULT_TITLE_FONT,
   titleSize: DEFAULT_TITLE_SIZE,
